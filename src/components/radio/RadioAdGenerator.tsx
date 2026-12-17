@@ -91,6 +91,27 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>(DEFAULT_DELIVERY);
   const deliveryRef = useRef(delivery);
+
+  // What voices read when auditioned: the opening of the script once there is one,
+  // otherwise a few chatty sentences. Short lines hide a voice's accent.
+  const voiceSampleLine = (() => {
+    const spoken = scriptText
+      .replace(/\[.*?\]/g, "")
+      .replace(/VOICE.*?:\n/g, "")
+      .replace(/"/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (spoken.length > 60) {
+      const sentences = spoken.match(/[^.!?]+[.!?]+/g) ?? [spoken];
+      let out = "";
+      for (const sentence of sentences) {
+        if (out.length > 140) break;
+        out += sentence;
+      }
+      return out.trim();
+    }
+    return `Right then. Pop down to ${brand.name} this weekend, have a proper look round, and we'll put the kettle on while you make your mind up. ${brand.logoLine || ""}`.trim();
+  })();
   deliveryRef.current = delivery;
   const [musicUrl, setMusicUrl] = useState("");
   const [sfxUrls, setSfxUrls] = useState<string[]>([]);
@@ -767,7 +788,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
           <VoicePicker
             roster={VOICE_ROSTER}
             value={selectedVoiceId}
-            sampleLine={brand.logoLine || brand.name}
+            sampleLine={voiceSampleLine}
             delivery={delivery}
             onDeliveryChange={setDelivery}
             onChange={(v) => {

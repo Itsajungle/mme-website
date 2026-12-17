@@ -40,6 +40,7 @@ export function VoicePicker({
   const [gender, setGender] = useState<Gender>("all");
   const [query, setQuery] = useState("");
   const [line, setLine] = useState(sampleLine);
+  const [lineEdited, setLineEdited] = useState(false);
   const [library, setLibrary] = useState<PickerVoice[] | null>(null);
   const [libraryErr, setLibraryErr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -77,6 +78,11 @@ export function VoicePicker({
   }, [open, library]);
 
   useEffect(() => () => audio.current?.pause(), []);
+
+  // Follow the suggested line (for example the script, once written) until the user types their own.
+  useEffect(() => {
+    if (!lineEdited) setLine(sampleLine);
+  }, [sampleLine, lineEdited]);
 
   // Each voice's own published description, where the library has one.
   const details = useMemo(() => new Map((library ?? []).map((v) => [v.id, v])), [library]);
@@ -178,11 +184,15 @@ export function VoicePicker({
         <div className="mt-2 rounded-lg border border-border bg-bg-card p-3">
           <label className="block">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Test line every voice reads</span>
-            <input
+            <textarea
               value={line}
-              onChange={(e) => setLine(e.target.value)}
+              rows={2}
+              onChange={(e) => { setLine(e.target.value); setLineEdited(true); }}
               className="mt-1 w-full rounded-lg border border-border bg-bg-deep px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
             />
+            <span className="mt-1 block text-[11px] text-text-muted">
+              Give a voice two or three sentences. On a very short line most voices drift towards a neutral accent, so you will not hear what they really sound like.
+            </span>
           </label>
 
           <div className="mt-3">
