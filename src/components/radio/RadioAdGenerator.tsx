@@ -937,7 +937,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       )}
 
       {/* Generate Script Button */}
-      {step >= 4 && !script && (
+      {step >= 3 && !script && (
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <button
             onClick={handleGenerateScript}
