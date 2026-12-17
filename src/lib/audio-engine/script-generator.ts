@@ -36,6 +36,7 @@ export interface ScriptInput {
   duration: number; // 15, 30, or 60
   tone: "friendly" | "urgent" | "professional" | "humorous" | "emotional";
   voices?: "one" | "two"; // "two" asks for a conversation between characters
+  stationId?: string;     // lets the writer use the station's own profile
 }
 
 // AI-based script generation — calls the API route
@@ -54,6 +55,7 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
       logoLine: input.brand.logoLine,
       market: getDemoLocale(),
       voices: input.voices,
+      stationId: input.stationId,
     }),
   });
 

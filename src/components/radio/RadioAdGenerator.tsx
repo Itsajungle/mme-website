@@ -277,6 +277,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated, initialPromoti
       duration: durationSeconds,
       tone,
       voices: voiceMode,
+      stationId: brand.stationSlug,
     };
 
     let result: GeneratedScript;

@@ -48,7 +48,8 @@ import { getDemoLocale } from "@/lib/demo-locale";
 import { useProspects, blankProspect, type Prospect } from "@/lib/sales-portal/prospects";
 import { ProspectPanel } from "./ProspectPanel";
 import { SalesFullStudio } from "./SalesFullStudio";
-type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio";
+import { StationProfileForm } from "./StationProfileForm";
+type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio" | "profile";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
   { id: "pipeline", label: "Pipeline", icon: Kanban },
@@ -57,6 +58,7 @@ const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
   { id: "pitch", label: "The Pitch", icon: BarChart3 },
   { id: "assistant", label: "Sales Assistant", icon: Brain },
   { id: "studio", label: "Demo Studio", icon: Radio },
+  { id: "profile", label: "Station Profile", icon: FileText },
 ];
 
 interface SalesDemoBoardProps {
@@ -427,6 +429,9 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
           />
         </div>
       )}
+
+      {/* Station profile tab */}
+      {activeTab === "profile" && <StationProfileForm stationId={stationId} stationName={stationName} />}
 
       {/* Calendar tab */}
       {activeTab === "calendar" && <SalesCalendar />}

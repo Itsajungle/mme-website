@@ -1,5 +1,6 @@
 import type { GenerateAudioRequest, GenerateAudioResponse } from "@/lib/sales-portal/types";
 import { produceSpot } from "@/lib/radio/produce-spot";
+import { loadStationProfile } from "@/lib/radio/station-profile";
 import { reviewScript, scoreFromReview } from "@/lib/radio/review-script";
 
 export const runtime = "nodejs";
@@ -62,7 +63,9 @@ export async function POST(request: Request) {
     const reviewing = reviewScript(body.editedScript, "the advertiser");
 
     try {
+      const stationProfile = await loadStationProfile(String(body.stationId || ""));
       const spot = await produceSpot({
+        sonicLogo: stationProfile?.sonicLogoOnSpecAds && stationProfile.sonicLogoUrl ? { url: stationProfile.sonicLogoUrl, duration: stationProfile.sonicLogoDuration } : undefined,
         script: body.editedScript,
         voiceId: body.voiceId,
         duration: body.duration ?? 30,

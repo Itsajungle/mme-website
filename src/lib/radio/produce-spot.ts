@@ -25,6 +25,7 @@ export async function produceSpot(o: {
   script: string;
   voiceId: string;
   dialogue?: { text: string; voiceId: string }[]; // a conversation, voiced as one take
+  sonicLogo?: { url: string; duration: number };   // the station's own jingle, to close the spot
   duration: number;
   tone: string;
   businessType: string;
@@ -33,12 +34,13 @@ export async function produceSpot(o: {
   name: string;
 }): Promise<ProducedSpot> {
   const text = spokenText(o.script);
-  if (!text) throw new Error("There are no spoken words in the script");
+  const conversation = !!o.dialogue && o.dialogue.length >= 2;
+  if (!text && !conversation) throw new Error("There are no spoken words in the script");
 
   // The voice is required. Music and effects are added when they can be made.
   const [voice, music, sfx] = await Promise.all([
-    o.dialogue && o.dialogue.length >= 2
-      ? generateDialogue(o.dialogue, { stability: 0.75 })
+    conversation
+      ? generateDialogue(o.dialogue as { text: string; voiceId: string }[], { stability: 0.75 })
       : generateSpeech(text, o.voiceId, { stability: 0.75 }),
     generateMusic(
       `Instrumental background music bed, no vocals, no singing, ${o.musicStyle}, for a ${o.tone} ${o.businessType} radio ad, ${o.duration} seconds, gentle underscore`,
@@ -49,19 +51,28 @@ export async function produceSpot(o: {
       : Promise.resolve(null),
   ]);
 
-  if (!music && !sfx) return { audioUrl: voice.url, mixed: false, duration: voice.duration };
+  const logo = o.sonicLogo && o.sonicLogo.url ? o.sonicLogo : null;
+  if (!music && !sfx && !logo) return { audioUrl: voice.url, mixed: false, duration: voice.duration };
 
   const voiceStart = sfx ? 1.5 : 0.8;
-  const total = Math.max(o.duration, voiceStart + voice.duration + 1.2);
+  const voiceEnd = voiceStart + voice.duration;
+  const logoStart = voiceEnd + 0.15;
+  const logoLength = logo ? Math.max(1, logo.duration || 4) : 0;
+  const total = logo ? Math.max(o.duration, logoStart + logoLength + 0.2) : Math.max(o.duration, voiceEnd + 1.2);
+
   const clips: RenderClip[] = [
     { audioUrl: voice.url, track: "voice-1", role: "voice", start: voiceStart, offset: 0, duration: voice.duration, gain: 1, fadeIn: 0, fadeOut: 0.05 },
   ];
-  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: 0, duration: total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
+  // With a sonic logo the bed bows out as the logo comes in, so the two pieces of music never fight.
+  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: 0, duration: logo ? logoStart + 0.6 : total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
   if (sfx) clips.push({ audioUrl: sfx.url, track: "sfx-1", role: "sfx", start: 0.2, offset: 0, duration: Math.min(3, sfx.duration || 3), gain: 0.5, fadeIn: 0, fadeOut: 0.1 });
+  if (logo) clips.push({ audioUrl: logo.url, track: "jingle", role: "jingle", start: logoStart, offset: 0, duration: logoLength, gain: 1, fadeIn: 0, fadeOut: 0.1 });
+
   const tracks: RenderTrack[] = [
     { id: "voice-1", gain: 1 },
     { id: "bed", gain: 0.6, duckUnderVoice: true, duckDepth: 0.7 },
     { id: "sfx-1", gain: 1 },
+    { id: "jingle", gain: 1 },
   ];
 
   try {

@@ -3,6 +3,7 @@ import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/
 import { localeForStation } from "@/lib/demo-locale";
 import { writeRadioScript } from "@/lib/radio/write-script";
 import { produceSpot } from "@/lib/radio/produce-spot";
+import { loadStationProfile } from "@/lib/radio/station-profile";
 import { reviewScript, scoreFromReview } from "@/lib/radio/review-script";
 import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
 import type { GenerateRequest, GenerateResponse } from "@/lib/sales-portal/types";
@@ -165,6 +166,7 @@ export async function POST(request: Request) {
         logoLine: body.advertiserName,
         market: uk ? "uk" : "ie",
         voices: body.voices === "two" ? "two" : "one",
+        stationId: body.stationId,
       });
       if (aiRes.status === 200) {
         const ai = aiRes.data;
@@ -264,8 +266,10 @@ export async function POST(request: Request) {
         }));
       }
 
+      const stationProfile = await loadStationProfile(String(body.stationId || ""));
       const spot = await produceSpot({
         dialogue,
+        sonicLogo: stationProfile?.sonicLogoOnSpecAds && stationProfile.sonicLogoUrl ? { url: stationProfile.sonicLogoUrl, duration: stationProfile.sonicLogoDuration } : undefined,
         script: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
         voiceId: voice.id,
         duration: body.duration,

@@ -1,6 +1,7 @@
 // The book-driven radio script writer. Shared by the script API route and the sales demo builder.
 import Anthropic from "@anthropic-ai/sdk";
 import { CRA_WRITER_PRINCIPLES } from "@/lib/radio/creative-principles";
+import { loadStationProfile, stationBrief } from "@/lib/radio/station-profile";
 
 const WORD_TARGETS: Record<string, { min: number; max: number; label: string }> = {
   "15": { min: 35, max: 40, label: "15-second stinger" },
@@ -102,6 +103,7 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
       logoLine,
       market,
       voices,
+      stationId,
     } = body;
 
     const durationStr = String(duration).replace("s", "");
@@ -115,6 +117,9 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
       ? locations.map((l: { name: string; address: string }) => `${l.name}, ${l.address}`).join("; ")
       : "";
 
+    // What the station has said about itself: its area, its places and its listeners.
+    const station = stationId ? stationBrief(await loadStationProfile(String(stationId))) : "";
+
     const userPrompt = `Write a ${target.label} radio ad script.
 
 BRAND: ${brandName}
@@ -126,6 +131,7 @@ TRIGGER/OCCASION: ${triggerType || "general"}
 TONE: ${tone || "friendly"}
 MARKET: ${market === "uk" ? "United Kingdom. British English, pounds sterling, British references. No Irish idiom or spellings of place." : market === "ie" ? "Ireland. Irish English, euro." : "Ireland or the UK, as the brief implies."}
 
+${station ? `\nTHE STATION THIS AD AIRS ON. Use it to choose local references and to pitch the tone at the people listening. Never name the station in the ad and never quote audience figures.\n${station}\n` : ""}
 ${voices === "two" ? CONVERSATION_BRIEF : ""}
 WORD COUNT TARGET: ${target.min}–${target.max} words of spoken copy (voice segments only).
 This is a ${durationStr}-second ad. You MUST land within ${target.min}–${target.max} words. Count carefully before responding.`;
