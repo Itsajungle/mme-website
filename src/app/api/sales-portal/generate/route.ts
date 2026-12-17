@@ -2,6 +2,7 @@ import { evaluateConcept } from "@/lib/kova";
 import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/audio-engine/script-generator";
 import { localeForStation } from "@/lib/demo-locale";
 import { writeRadioScript } from "@/lib/radio/write-script";
+import { produceSpot } from "@/lib/radio/produce-spot";
 import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
 import type { GenerateRequest, GenerateResponse } from "@/lib/sales-portal/types";
 import { VOICE_ROSTER, TONE_VOICE_MAP } from "@/lib/sales-portal/types";
@@ -226,23 +227,26 @@ export async function POST(request: Request) {
     let audioUrl: string | null = null;
 
     try {
-      // Voice generation
-      const voiceRes = await fetch(new URL("/api/audio/voice-generate", request.url), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
-          voiceId: voice.id,
-          settings: { stability: 0.75, similarityBoost: 0.95, style: 0.05 },
-        }),
+      // Voice, music bed and a sound effect, mixed into a finished spot.
+      // Made directly here: this route calling its own site over the network failed silently.
+      const spot = await produceSpot({
+        script: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
+        voiceId: voice.id,
+        duration: body.duration,
+        tone: body.tone,
+        businessType: body.businessType,
+        musicStyle,
+        sfx: sfxSpots,
+        name: `${body.advertiserName} spec ad`,
       });
-
-      if (voiceRes.ok) {
-        const voiceData = await voiceRes.json();
-        audioUrl = voiceData.url ?? null;
-      }
+      audioUrl = spot.audioUrl;
     } catch (audioErr) {
       console.error("[sales-portal] Audio generation failed, returning script-only:", audioErr);
+    }
+
+    if (!audioUrl) {
+      // Say so plainly instead of reporting a finished ad with nothing to play.
+      return Response.json({ success: false, error: "The script was written but the audio could not be made. Please try again." }, { status: 502 });
     }
 
     // Step 9: Calculate ComProd Score

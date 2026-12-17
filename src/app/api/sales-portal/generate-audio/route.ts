@@ -1,4 +1,16 @@
 import type { GenerateAudioRequest, GenerateAudioResponse } from "@/lib/sales-portal/types";
+import { produceSpot } from "@/lib/radio/produce-spot";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+const MUSIC: Record<string, string> = {
+  friendly: "Warm acoustic, feel-good",
+  urgent: "Driving, energetic beat",
+  professional: "Smooth, confident corporate",
+  humorous: "Playful, bouncy riff",
+  emotional: "Heartfelt strings and piano",
+};
 
 function calculateComProdScore(
   script: string,
@@ -47,20 +59,17 @@ export async function POST(request: Request) {
     let audioUrl: string | null = null;
 
     try {
-      const voiceRes = await fetch(new URL("/api/audio/voice-generate", request.url), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: body.editedScript,
-          voiceId: body.voiceId,
-          settings: { stability: 0.75, similarityBoost: 0.95, style: 0.05 },
-        }),
+      const spot = await produceSpot({
+        script: body.editedScript,
+        voiceId: body.voiceId,
+        duration: body.duration ?? 30,
+        tone: body.tone ?? "friendly",
+        businessType: body.businessType ?? "Other",
+        musicStyle: MUSIC[body.tone ?? "friendly"] ?? "Upbeat, bright music bed",
+        sfx: [],
+        name: "spec ad",
       });
-
-      if (voiceRes.ok) {
-        const voiceData = await voiceRes.json();
-        audioUrl = voiceData.url ?? null;
-      }
+      audioUrl = spot.audioUrl;
     } catch (audioErr) {
       console.error("[sales-portal/generate-audio] Voice generation failed:", audioErr);
     }
@@ -74,10 +83,15 @@ export async function POST(request: Request) {
       2
     );
 
+    if (!audioUrl) {
+      // Say so plainly: a placeholder tone passed off as the ad helps nobody.
+      return Response.json({ success: false, error: "The audio could not be made. Please try again." }, { status: 502 });
+    }
+
     const response: GenerateAudioResponse = {
       success: true,
       adId: body.adId,
-      audioUrl: audioUrl ?? `/api/audio/demo-tone?type=voice&t=${Date.now()}`,
+      audioUrl,
       comptrodScore: score,
       scoreReason: reason,
     };
