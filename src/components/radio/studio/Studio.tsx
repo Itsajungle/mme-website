@@ -103,7 +103,8 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
       try { srcDur = (await loadBuffer(inc.url)).duration; } catch { /* keep given duration */ }
       if (!srcDur) srcDur = 3;
       const start = inc.start ?? (replace ? 0 : playheadRef.current);
-      const dur = Math.min(srcDur, inc.duration ?? srcDur);
+      const off = Math.max(0, Math.min(inc.offset ?? 0, srcDur - 0.05));
+      const dur = Math.max(0.05, Math.min(srcDur - off, inc.duration ?? srcDur - off));
       // choose track: explicit, else first track of that role with free space at `start`
       const all = [...base.clips, ...made];
       let trackId = inc.trackId;
@@ -113,7 +114,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
       }
       made.push({
         id: uid(), trackId, name: inc.name, url: inc.url, sourceDuration: srcDur,
-        start: Math.max(0, start), offset: 0, duration: dur,
+        start: Math.max(0, start), offset: off, duration: dur,
         gain: inc.gain ?? 1, fadeIn: inc.fadeIn ?? 0, fadeOut: inc.fadeOut ?? (inc.role === "bed" || inc.role === "jingle" ? 0.8 : 0.05),
         fx: inc.fx ?? "none",
         text: inc.text, voiceId: inc.voiceId,

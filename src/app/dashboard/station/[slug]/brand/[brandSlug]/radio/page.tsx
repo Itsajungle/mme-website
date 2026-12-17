@@ -51,7 +51,10 @@ export default function RadioTabPage({
           role: s.track === "voice" ? "voice" : s.track === "music" ? "bed" : "sfx",
           start: s.start,
           gain: Math.max(0.05, s.volume / 100),
-          duration: s.track === "music" ? Math.max(1, s.end - s.start) : undefined,
+          duration: s.track === "music" ? Math.max(1, s.end - s.start) : s.offset !== undefined ? Math.max(0.05, s.end - s.start) : undefined,
+          offset: s.offset,
+          trackId: s.trackId,
+          fadeIn: s.fadeIn,
         })),
     });
   };

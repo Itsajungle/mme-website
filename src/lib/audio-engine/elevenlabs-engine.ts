@@ -262,3 +262,88 @@ async function composeMusic(body: Record<string, unknown>): Promise<ArrayBuffer>
   }
   throw new Error(`Music generation failed (${lastErr})`);
 }
+
+export interface DialogueLine {
+  text: string;
+  voiceId: string;
+}
+
+export interface GeneratedDialogue extends GeneratedAudio {
+  /** Where each line sits inside the take, in seconds. */
+  lines: { index: number; voiceId: string; start: number; end: number }[];
+  model: string;
+}
+
+/**
+ * Voice a conversation as ONE performed take, so the speakers react to each other,
+ * and report where each line falls so the studio can put every speaker on a track.
+ */
+export async function generateDialogue(
+  lines: DialogueLine[],
+  settings: { stability?: number; modelId?: string } = {}
+): Promise<GeneratedDialogue> {
+  const preferred = settings.modelId || process.env.VOICE_MODEL_OVERRIDE || "eleven_v4";
+  const models = preferred === "eleven_v3" ? ["eleven_v3"] : [preferred, "eleven_v3"];
+  let lastErr = "";
+
+  for (const modelId of models) {
+    const isV3 = modelId.startsWith("eleven_v3");
+    const rawStability = settings.stability ?? (isV3 ? 0.5 : 0.75);
+    const stability = isV3
+      ? [0, 0.5, 1].reduce((a, b) => (Math.abs(b - rawStability) < Math.abs(a - rawStability) ? b : a))
+      : rawStability;
+
+    const res = await fetch(`${API_BASE}/text-to-dialogue/with-timestamps?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        inputs: lines.map((l) => ({ text: l.text, voice_id: l.voiceId })),
+        model_id: modelId,
+        settings: { stability },
+      }),
+    });
+    if (!res.ok) {
+      lastErr = String(res.status);
+      console.error("[voice-engine] dialogue", modelId, res.status, await res.text().catch(() => ""));
+      continue;
+    }
+
+    const data = (await res.json()) as {
+      audio_base64?: string;
+      voice_segments?: { voice_id: string; start_time_seconds: number; end_time_seconds: number; dialogue_input_index: number }[];
+    };
+    if (!data.audio_base64) {
+      lastErr = "no audio";
+      continue;
+    }
+
+    const { filename, duration } = await saveCleanAudio(Buffer.from(data.audio_base64, "base64"), "voice", "mp3");
+
+    const spans = new Map<number, { start: number; end: number }>();
+    for (const seg of data.voice_segments ?? []) {
+      const cur = spans.get(seg.dialogue_input_index);
+      if (!cur) spans.set(seg.dialogue_input_index, { start: seg.start_time_seconds, end: seg.end_time_seconds });
+      else {
+        cur.start = Math.min(cur.start, seg.start_time_seconds);
+        cur.end = Math.max(cur.end, seg.end_time_seconds);
+      }
+    }
+    const timed = lines
+      .map((l, index) => ({ index, voiceId: l.voiceId, span: spans.get(index) }))
+      .filter((l) => l.span && l.span.end > l.span.start)
+      .map((l) => ({ index: l.index, voiceId: l.voiceId, start: l.span!.start, end: l.span!.end }))
+      .sort((a, b) => a.start - b.start);
+
+    const words = lines.reduce((n, l) => n + l.text.split(/\s+/).length, 0);
+    return {
+      url: `/api/audio/serve?file=${filename}`,
+      filename,
+      format: "mp3",
+      duration: duration ?? words / 2.5,
+      lines: timed,
+      model: modelId,
+    };
+  }
+
+  throw new Error(`Conversation voicing failed (${lastErr})`);
+}

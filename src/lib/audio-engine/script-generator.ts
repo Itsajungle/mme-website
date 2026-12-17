@@ -8,6 +8,8 @@ export interface ScriptSegment {
   text: string;
   duration: number;
   direction?: string;
+  speaker?: string;   // conversations: who says this line
+  delivery?: string;  // conversations: how it is said
 }
 
 export interface GeneratedScript {
@@ -16,6 +18,7 @@ export interface GeneratedScript {
   directions: string;
   wordCount: number;
   estimatedDuration: number;
+  cast?: { name: string; gender?: string; age?: string; character?: string }[];
 }
 
 export interface ScriptInput {
@@ -32,6 +35,7 @@ export interface ScriptInput {
   triggerContext?: string;
   duration: number; // 15, 30, or 60
   tone: "friendly" | "urgent" | "professional" | "humorous" | "emotional";
+  voices?: "one" | "two"; // "two" asks for a conversation between characters
 }
 
 // AI-based script generation — calls the API route
@@ -49,6 +53,7 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
       locations: input.brand.locations,
       logoLine: input.brand.logoLine,
       market: getDemoLocale(),
+      voices: input.voices,
     }),
   });
 
@@ -62,13 +67,15 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
 
   // Convert AI response segments to our ScriptSegment format
   const segments: ScriptSegment[] = aiSegments.map(
-    (seg: { type: string; text?: string; direction?: string }) => {
+    (seg: { type: string; text?: string; direction?: string; speaker?: string; delivery?: string }) => {
       if (seg.type === "voice") {
         const words = (seg.text || "").split(/\s+/).filter(Boolean).length;
         return {
           type: "voice" as const,
           text: seg.text || "",
           duration: words / 2.5,
+          speaker: seg.speaker ? String(seg.speaker).toUpperCase().replace(/[^A-Z0-9 '-]/g, "").trim() || undefined : undefined,
+          delivery: seg.delivery ? String(seg.delivery).replace(/[()\[\]:\n"]/g, "").trim() || undefined : undefined,
         };
       }
       // Music / SFX — parse duration from direction if possible
@@ -92,7 +99,9 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
       directions += seg.direction + "\n";
     }
     if (seg.type === "voice" && seg.text) {
-      const voiceLabel = input.brand.voiceName
+      const voiceLabel = seg.speaker
+        ? `VOICE — ${seg.speaker}${seg.delivery ? ` (${seg.delivery})` : ""}`
+        : input.brand.voiceName
         ? `VOICE (${input.brand.voiceName} — ${input.brand.voiceDescription || ""})`
         : "VOICE";
       fullText += `${voiceLabel}:\n"${seg.text}"\n\n`;
@@ -105,6 +114,7 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
     directions: directions.trim(),
     wordCount,
     estimatedDuration,
+    cast: Array.isArray(data.cast) ? data.cast : undefined,
   };
 }
 

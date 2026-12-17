@@ -68,6 +68,16 @@ Rules for segments:
 - wordCount must be the EXACT count of words across all voice segments
 - estimatedDuration = wordCount / 2.5 + total non-voice segment durations`;
 
+const CONVERSATION_BRIEF = `VOICES: A CONVERSATION. Write this as a scenario played by two characters. A third voice, ANNOUNCER, may close the ad with the offer and the logo line.
+- Give each character a short first name in capitals. Every voice segment carries "speaker" (that name, or "ANNOUNCER").
+- A voice segment may carry "delivery": two or three words on how that line is said, for example "sighing", "laughing", "whispering, conspiratorial", "deadpan". Never put the delivery inside "text".
+- It must sound like two real people talking: short turns, an interruption, a half-finished sentence, the small human noises written as words ("Mm.", "Oh!", "Ha!"). People who know each other do not recite product facts at one another. The characters play the situation. ANNOUNCER, or one character turning to the listener, carries the brand, the offer and the thing to do.
+- Humour helps when the brand is the hero of the joke and never the butt of it.
+- Keep each voice segment to one speaker's turn. No turn longer than about 25 words unless it is ANNOUNCER.
+- Add "cast": [{ "name": "SARAH", "gender": "female or male", "age": "30s", "character": "one line on who they are and how they sound" }], one entry per speaker, ANNOUNCER included if used. Three speakers at most.
+- "format" is "scenario". The word count covers every speaker together.
+`;
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type WriterResult = { status: number; data: any };
 
@@ -84,6 +94,7 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
       locations,
       logoLine,
       market,
+      voices,
     } = body;
 
     const durationStr = String(duration).replace("s", "");
@@ -107,6 +118,7 @@ TRIGGER/OCCASION: ${triggerType || "general"}
 TONE: ${tone || "friendly"}
 MARKET: ${market === "uk" ? "United Kingdom. British English, pounds sterling, British references. No Irish idiom or spellings of place." : market === "ie" ? "Ireland. Irish English, euro." : "Ireland or the UK, as the brief implies."}
 
+${voices === "two" ? CONVERSATION_BRIEF : ""}
 WORD COUNT TARGET: ${target.min}–${target.max} words of spoken copy (voice segments only).
 This is a ${durationStr}-second ad. You MUST land within ${target.min}–${target.max} words. Count carefully before responding.`;
 

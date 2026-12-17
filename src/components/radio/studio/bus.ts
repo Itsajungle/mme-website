@@ -14,6 +14,7 @@ export interface IncomingClip {
   fadeIn?: number;
   fadeOut?: number;
   duration?: number;    // play length; defaults to the full file
+  offset?: number;      // start this far into the file
   text?: string;        // voice clips: the words spoken
   voiceId?: string;     // voice clips: who spoke them
 }

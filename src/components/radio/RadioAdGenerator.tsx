@@ -11,6 +11,8 @@ import {
   Loader2,
   Music,
   CheckCircle2,
+  Users,
+  User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Brand } from "@/lib/demo-data";
@@ -43,6 +45,38 @@ const TONES = [
 const getVoiceRoster = () => IRISH_VOICES.map((v) => ({ id: v.id, name: v.name, description: v.style, gender: v.gender }));
 
 type Tone = typeof TONES[number]["key"];
+
+interface CastMember {
+  name: string;
+  gender?: string;
+  age?: string;
+  character?: string;
+  voiceId: string;
+}
+
+interface DialogueLine {
+  speaker: string;
+  delivery: string;
+  text: string;
+}
+
+// A conversation script labels every line "VOICE — NAME (how it is said):" followed by the words.
+function parseDialogue(script: string): DialogueLine[] {
+  const out: DialogueLine[] = [];
+  const re = /VOICE\s*[\u2014\u2013-]\s*([^:(\n]+?)\s*(?:\(([^)\n]*)\))?\s*:\s*\n\s*"?([^\n]*?)"?\s*(?=\n|$)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(script))) {
+    const text = m[3]
+      .replace(/\[.*?\]/g, "")
+      .replace(/\((?:sung|singing|sings|spoken)\)\s*/gi, "")
+      .replace(/"/g, "")
+      .trim();
+    if (text) out.push({ speaker: m[1].trim().toUpperCase(), delivery: (m[2] || "").trim(), text });
+  }
+  return out;
+}
+
+const speakersOf = (lines: DialogueLine[]) => Array.from(new Set(lines.map((l) => l.speaker)));
 
 // Production pipeline status
 type PipelineStep = "idle" | "script" | "voice" | "music" | "sfx" | "mixing" | "complete";
@@ -94,6 +128,43 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>(DEFAULT_DELIVERY);
   const deliveryRef = useRef(delivery);
+
+  // One presenter, or a conversation between characters
+  const [voiceMode, setVoiceMode] = useState<"one" | "two">("one");
+  const [cast, setCast] = useState<CastMember[]>([]);
+  const castRef = useRef(cast);
+  castRef.current = cast;
+  const castHints = useRef<Record<string, { gender?: string; age?: string; character?: string }>>({});
+
+  // Give every speaker in the script a voice: keep choices already made, cast the rest by gender.
+  const castFor = (names: string[], current: CastMember[]): CastMember[] => {
+    const used = new Set<string>();
+    const kept = names.map((name) => current.find((c) => c.name === name) || null);
+    kept.forEach((c) => c && used.add(c.voiceId));
+    return names.map((name, i) => {
+      if (kept[i]) return kept[i] as CastMember;
+      const hint = castHints.current[name] || {};
+      const gender = (hint.gender || "").toLowerCase().startsWith("f") ? "female" : (hint.gender || "").toLowerCase().startsWith("m") ? "male" : "";
+      const pick =
+        (name === "ANNOUNCER" && !used.has(selectedVoiceId) ? VOICE_ROSTER.find((v) => v.id === selectedVoiceId) : undefined) ||
+        VOICE_ROSTER.find((v) => !used.has(v.id) && (!gender || v.gender === gender)) ||
+        VOICE_ROSTER.find((v) => !used.has(v.id)) ||
+        VOICE_ROSTER[0];
+      used.add(pick.id);
+      return { name, ...hint, voiceId: pick.id };
+    });
+  };
+
+  const dialogueLines = parseDialogue(scriptText);
+  const dialogueSpeakers = speakersOf(dialogueLines);
+  const isConversation = dialogueSpeakers.length >= 2;
+  const speakerKey = dialogueSpeakers.join("|");
+  // Keep the cast in step with the script as it is edited.
+  if (isConversation && cast.map((c) => c.name).join("|") !== speakerKey) {
+    const next = castFor(dialogueSpeakers, cast);
+    castRef.current = next;
+    setCast(next);
+  }
 
   // What voices read when auditioned: the opening of the script once there is one,
   // otherwise a few chatty sentences. Short lines hide a voice's accent.
@@ -204,6 +275,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       triggerType: effectiveTrigger,
       duration: durationSeconds,
       tone,
+      voices: voiceMode,
     };
 
     let result: GeneratedScript;
@@ -214,6 +286,14 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       result = generateScript(scriptInput);
     }
 
+    castHints.current = Object.fromEntries(
+      (result.cast || []).map((c) => [String(c.name || "").toUpperCase().trim(), { gender: c.gender, age: c.age, character: c.character }])
+    );
+    const scriptSpeakers = speakersOf(parseDialogue(result.fullText));
+    const nextCast = scriptSpeakers.length >= 2 ? castFor(scriptSpeakers, []) : [];
+    castRef.current = nextCast;
+    setCast(nextCast);
+
     setScript(result);
     setScriptText(result.fullText);
     setPipelineStep("idle");
@@ -222,7 +302,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       setScriptApproved(true);
       handleGenerateAudio(result.fullText);
     }
-  }, [brand, promotion, triggerType, effectiveTrigger, durationSeconds, tone, mode]);
+  }, [brand, promotion, triggerType, effectiveTrigger, durationSeconds, tone, mode, voiceMode]);
 
   // Generate audio
   const handleGenerateAudio = useCallback(
@@ -245,12 +325,35 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
         if (!voiceOnlyText) return;
       }
 
+      // A conversation: every line has a named speaker, and there are at least two of them.
+      const convo = parseDialogue(scriptToUse);
+      const convoSpeakers = speakersOf(convo);
+      const conversation = convoSpeakers.length >= 2;
+      const voiceOf = (name: string) => castRef.current.find((c) => c.name === name)?.voiceId || selectedVoiceId;
+      let lineTimes: { index: number; voiceId: string; start: number; end: number }[] = [];
+
       // Step 1: Voice synthesis (required — blocks on failure)
       setPipelineStep("voice");
       let voiceUrl: string;
       let voiceDuration: number;
       try {
-        const voiceResult = await engine.generateSpeech(applyDelivery(voiceOnlyText, deliveryRef.current).text, selectedVoiceId, applyDelivery(voiceOnlyText, deliveryRef.current).settings);
+        let voiceResult: { url: string; duration: number };
+        if (conversation) {
+          // One performed take for the whole scene, so the voices react to each other.
+          const res = await fetch("/api/audio/dialogue-generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lines: convo.map((l) => ({ text: (l.delivery ? `[${l.delivery}] ` : "") + l.text, voiceId: voiceOf(l.speaker) })),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.url) throw new Error(data.details ? `${data.error}: ${data.details}` : data.error || "Conversation voicing failed");
+          voiceResult = { url: data.url, duration: data.duration };
+          lineTimes = Array.isArray(data.lines) ? data.lines : [];
+        } else {
+          voiceResult = await engine.generateSpeech(applyDelivery(voiceOnlyText, deliveryRef.current).text, selectedVoiceId, applyDelivery(voiceOnlyText, deliveryRef.current).settings);
+        }
         voiceUrl = voiceResult.url;
         voiceDuration = voiceResult.duration;
         setAudioUrl(voiceUrl);
@@ -397,11 +500,35 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
 
       // Send stems to Production Timeline
       if (onAudioGenerated) {
-        const timelineSegs: TimelineSegment[] = [{
+        let timelineSegs: TimelineSegment[] = [{
           id: "voice-1", label: "Voice", start: 2,
           end: 2 + voiceDuration, volume: 100, track: "voice",
           audioUrl: voiceUrl, text: voiceOnlyText, voiceId: selectedVoiceId,
         }];
+        if (conversation && lineTimes.length >= 2) {
+          // The take is one file. Each line becomes its own clip on its speaker's track,
+          // cut in the gaps between lines, so any line can be slid, trimmed or re-voiced.
+          timelineSegs = lineTimes.map((t, k) => {
+            const line = convo[t.index] || { speaker: "VOICE", delivery: "", text: "" };
+            const from = k === 0 ? 0 : (lineTimes[k - 1].end + t.start) / 2;
+            const to = k === lineTimes.length - 1 ? voiceDuration : (t.end + lineTimes[k + 1].start) / 2;
+            const who = Math.max(0, convoSpeakers.indexOf(line.speaker));
+            return {
+              id: `voice-${k + 1}`,
+              label: `${line.speaker}: ${line.text.split(/\s+/).slice(0, 4).join(" ")}`,
+              start: 2 + from,
+              end: 2 + Math.max(to, from + 0.05),
+              volume: 100,
+              track: "voice" as const,
+              audioUrl: voiceUrl,
+              text: line.text,
+              voiceId: t.voiceId,
+              offset: from,
+              trackId: who % 2 === 0 ? "voice-1" : "voice-2",
+              fadeIn: k === 0 ? 0 : 0.02,
+            };
+          });
+        }
         if (generatedMusicUrl) {
           timelineSegs.push({
             id: "music-1", label: "Music Bed", start: 0,
@@ -499,6 +626,8 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
 
   // Regenerate just the voice
   const handleRegenerateVoice = useCallback(async () => {
+    // A conversation is voiced as one take, cast included: run the whole voice step again.
+    if (speakersOf(parseDialogue(scriptText)).length >= 2) { await handleGenerateAudio(); return; }
     const voiceOnlyText = scriptText
       .replace(/\[.*?\]/g, "").replace(/VOICE.*?:\n/g, "")
       .replace(/"/g, "").replace(/\n{2,}/g, " ").trim();
@@ -513,7 +642,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       setGenerationError(err instanceof Error ? err.message : "Voice regeneration failed");
     }
     setRegenerating(null);
-  }, [scriptText, selectedVoiceId, engine, handleRemix]);
+  }, [scriptText, selectedVoiceId, engine, handleRemix, handleGenerateAudio]);
 
   // Regenerate just the music
   const handleRegenerateMusic = useCallback(async () => {
@@ -800,7 +929,44 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
             </div>
           </div>
 
+          {/* One presenter or a conversation */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-text">Voices</label>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                ["one", "One voice", "A single presenter reads the ad", User],
+                ["two", "Conversation", "Two characters play a scene, with an announcer if it needs one", Users],
+              ] as const).map(([key, title, hint, Icon]) => (
+                <button
+                  key={key}
+                  onClick={() => setVoiceMode(key)}
+                  className={cn(
+                    "flex items-start gap-3 rounded-xl border p-3 text-left transition-all",
+                    voiceMode === key ? "border-accent bg-accent/5" : "border-border bg-bg-deep hover:border-border-hover"
+                  )}
+                >
+                  <Icon size={18} className={cn("mt-0.5 shrink-0", voiceMode === key ? "text-accent" : "text-text-muted")} />
+                  <span>
+                    <span className={cn("block text-sm font-medium", voiceMode === key ? "text-accent" : "text-text")}>{title}</span>
+                    <span className="block text-xs text-text-muted">{hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {voiceMode === "two" && (
+              <p className="mt-2 text-xs text-text-muted">
+                {script && !isConversation
+                  ? "Press Regenerate Script to have this ad rewritten as a conversation."
+                  : "Once the script is written you choose and audition a voice for each character, just below it."}
+              </p>
+            )}
+            {voiceMode === "one" && script && isConversation && (
+              <p className="mt-2 text-xs text-text-muted">Press Regenerate Script to have this ad rewritten for one voice.</p>
+            )}
+          </div>
+
           {/* Voice Selection: listen first, then choose */}
+          {voiceMode === "one" && !isConversation && (
           <VoicePicker
             roster={VOICE_ROSTER}
             value={selectedVoiceId}
@@ -815,6 +981,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
               if (step === 3) setStep(4);
             }}
           />
+          )}
         
           {/* Music Bed Selection (Hybrid) */}
           {mode === "hybrid" && (
@@ -956,6 +1123,41 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
             onRegenerateAudio={scriptApproved || audioGenerated ? () => handleGenerateAudio() : undefined}
             isGenerating={pipelineStep !== "idle" && pipelineStep !== "complete"}
           />
+
+          {/* Cast: a voice for each character in a conversation */}
+          {isConversation && (
+            <div className="rounded-xl border border-border bg-bg-card p-5 space-y-4">
+              <div>
+                <h3 className="font-heading text-sm font-bold text-text">
+                  <Users size={14} className="mr-1.5 inline text-accent" />
+                  Cast
+                  <span className="ml-2 text-xs font-normal text-text-muted">A voice for each character. “Hear it” plays that character&apos;s own lines.</span>
+                </h3>
+                <p className="mt-1 text-xs text-text-muted">
+                  The scene is performed as one take so the voices react to each other, then each line lands on its own clip in the Studio.
+                </p>
+              </div>
+              {cast.map((member) => (
+                <VoicePicker
+                  key={member.name}
+                  label={member.name}
+                  note={[member.character, member.age].filter(Boolean).join(" · ")}
+                  hideDelivery
+                  roster={VOICE_ROSTER}
+                  value={member.voiceId}
+                  sampleLine={dialogueLines.filter((l) => l.speaker === member.name).map((l) => l.text).join(" ")}
+                  delivery={DEFAULT_DELIVERY}
+                  onDeliveryChange={() => {}}
+                  onChange={(v) => {
+                    if (!VOICE_ROSTER.some((r) => r.id === v.id)) {
+                      setExtraVoices((xs) => [...xs, { id: v.id, name: v.name, description: v.description, gender: v.gender === "female" ? "female" : "male" }]);
+                    }
+                    setCast((cs) => cs.map((c) => (c.name === member.name ? { ...c, voiceId: v.id } : c)));
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
           {generationError && (
             <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 text-sm text-red-400">

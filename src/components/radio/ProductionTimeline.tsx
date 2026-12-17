@@ -31,6 +31,9 @@ export interface TimelineSegment {
   audioUrl?: string;
   text?: string;
   voiceId?: string;
+  offset?: number;   // start this far into the file (conversation lines share one take)
+  trackId?: string;  // a specific studio track
+  fadeIn?: number;
   ducking?: {
     underVoice: boolean;
     duckLevel: number;

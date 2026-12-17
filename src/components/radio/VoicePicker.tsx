@@ -27,6 +27,9 @@ export function VoicePicker({
   sampleLine,
   delivery,
   onDeliveryChange,
+  label,
+  note,
+  hideDelivery,
 }: {
   roster: PickerVoice[];
   value: string;
@@ -34,6 +37,9 @@ export function VoicePicker({
   sampleLine: string;
   delivery: Delivery;
   onDeliveryChange: (d: Delivery) => void;
+  label?: string;        // heading, e.g. a character's name
+  note?: string;         // small text beside the heading
+  hideDelivery?: boolean; // conversations take their delivery from the script
 }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("recommended");
@@ -150,7 +156,8 @@ export function VoicePicker({
     <div>
       <label className="mb-2 block text-sm font-medium text-text">
         <Volume2 size={14} className="mr-1.5 inline text-accent" />
-        Voice
+        {label || "Voice"}
+        {note && <span className="ml-2 text-xs font-normal text-text-muted">{note}</span>}
       </label>
 
       <div className="flex items-stretch gap-2">
@@ -195,10 +202,12 @@ export function VoicePicker({
             </span>
           </label>
 
+          {!hideDelivery && (
           <div className="mt-3">
             <DeliveryControls value={delivery} onChange={onDeliveryChange} />
             <p className="mt-1 text-[11px] text-text-muted">The delivery you set here is used for the test line and for the finished ad.</p>
           </div>
+          )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg border border-border p-0.5">
