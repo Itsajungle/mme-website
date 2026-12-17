@@ -46,6 +46,8 @@ export default function RadioTabPage({
         .map((s) => ({
           url: s.audioUrl as string,
           name: s.label,
+          text: s.text,
+          voiceId: s.voiceId,
           role: s.track === "voice" ? "voice" : s.track === "music" ? "bed" : "sfx",
           start: s.start,
           gain: Math.max(0.05, s.volume / 100),

@@ -28,6 +28,7 @@ HOW TO WRITE THIS SCRIPT
 6. Never invent prices, discounts, dates, awards, opening hours or claims that are not in the brief.
 7. Music and sound-effect directions must be specific enough to produce: instruments, tempo and mood for music, the exact sound for effects. Choose music for what the brand stands for.
 8. End on the logo line. It is the sonic strapline.
+9. Every voice line is SPOKEN and is read aloud exactly as written. Never mark a line as sung and never put a stage direction, bracket or label inside the voice text. If the brief asks for a jingle, write the spoken ad that would sit around one and say in voiceDirection that a sung jingle should be made separately.
 
 COMPLIANCE (UK/Irish broadcast):
 - No speed/acceleration claims

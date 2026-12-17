@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioWaveform, Copy, Download, Loader2, Magnet, Pause, Play, Plus, Redo2, Scissors,
-  Square, Trash2, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut, ArrowDownToLine,
+  Square, Trash2, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut, ArrowDownToLine, RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AddPanel } from "./AddPanel";
+import { ReplacePanel, type Replacement } from "./ReplacePanel";
 import { Waveform } from "./Waveform";
 import { loadBuffer, play, getCtx, type Playback } from "./audio";
 import { onStudioIncoming, type IncomingClip } from "./bus";
@@ -38,6 +39,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
   const [drag, setDrag] = useState<Drag | null>(null);
   const [addTab, setAddTab] = useState<"sfx" | "voice" | "import">("sfx");
   const [showAdd, setShowAdd] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<{ mp3Url?: string; wavUrl?: string } | null>(null);
   const [exportErr, setExportErr] = useState("");
@@ -112,6 +114,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
         start: Math.max(0, start), offset: 0, duration: dur,
         gain: inc.gain ?? 1, fadeIn: inc.fadeIn ?? 0, fadeOut: inc.fadeOut ?? (inc.role === "bed" || inc.role === "jingle" ? 0.8 : 0.05),
         fx: inc.fx ?? "none",
+        text: inc.text, voiceId: inc.voiceId,
       });
     }
     commit({ ...base, clips: [...base.clips, ...made] });
@@ -177,6 +180,23 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
     commit((s) => ({ ...s, clips: s.clips.flatMap((x) => (x.id === id ? [a, b] : [x])) }));
     setSelected(b.id);
   }
+  // Swap a clip's audio for a new take. Position, track, level, fades and effect stay as they are.
+  async function replaceClip(id: string, r: Replacement) {
+    const old = stateRef.current.clips.find((c) => c.id === id);
+    if (!old) return;
+    let d = old.sourceDuration;
+    try { d = (await loadBuffer(r.url)).duration; } catch { /* keep the old length */ }
+    const role = stateRef.current.tracks.find((t) => t.id === old.trackId)?.role;
+    const keepLength = role === "bed" || role === "jingle";
+    updateClip(id, {
+      url: r.url, sourceDuration: d, offset: 0,
+      duration: keepLength ? Math.min(d, old.duration) : d,
+      name: r.name ?? old.name, text: r.text ?? old.text, voiceId: r.voiceId ?? old.voiceId,
+    });
+    setExported(null);
+    setReplacing(null);
+  }
+
   function duplicate(id: string) {
     const c = stateRef.current.clips.find((x) => x.id === id);
     if (!c) return;
@@ -404,7 +424,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
                           drag?.kind === "move" && drag.id === c.id ? "cursor-grabbing" : "cursor-grab"
                         )}
                         style={{ left: c.start * pxPerSec, width: w, height: TRACK_H - 12 }}
-                        onPointerDown={(e) => { setSelected(c.id); beginDrag(e, { kind: "move", id: c.id, startX: e.clientX, origStart: c.start, origTrack: c.trackId, moved: false }); }}
+                        onPointerDown={(e) => { setSelected(c.id); if (e.altKey) { setReplacing(c.id); return; } beginDrag(e, { kind: "move", id: c.id, startX: e.clientX, origStart: c.start, origTrack: c.trackId, moved: false }); }}
                       >
                         <div className="absolute inset-0 opacity-90">
                           <Waveform url={c.url} offset={c.offset} duration={c.duration} width={w} height={TRACK_H - 12} color="rgba(255,255,255,0.55)" />
@@ -468,6 +488,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
             </select>
           </label>
           <div className="ml-auto flex flex-wrap gap-1.5">
+            <button onClick={() => setReplacing(sel.id)} className={cn(btn, "border-accent/50 text-accent")} title="Try a different voice, sound or music for this clip (or Option-click the clip)"><RefreshCw size={13} /> Replace</button>
             <button onClick={() => splitAt(sel.id, playhead)} className={btn} title="Split at playhead (S)"><Scissors size={13} /> Split</button>
             <button onClick={() => duplicate(sel.id)} className={btn}><Copy size={13} /> Duplicate</button>
             <button onClick={() => updateClip(sel.id, { start: q(playhead) })} className={btn} title="Move clip to the playhead"><ArrowDownToLine size={13} /> To playhead</button>
@@ -475,6 +496,14 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
           </div>
         </div>
       )}
+
+      {/* Replace panel */}
+      {(() => {
+        const rc = state.clips.find((c) => c.id === replacing);
+        const rt = rc ? state.tracks.find((t) => t.id === rc.trackId) : undefined;
+        if (!rc || !rt) return null;
+        return <ReplacePanel key={rc.id} clip={rc} role={rt.role} onClose={() => setReplacing(null)} onReplace={(r) => void replaceClip(rc.id, r)} />;
+      })()}
 
       {/* Add panel */}
       {showAdd && <AddPanel key={addTab} tracks={state.tracks} onAdd={(c) => void addClips([c])} defaultTab={addTab} />}

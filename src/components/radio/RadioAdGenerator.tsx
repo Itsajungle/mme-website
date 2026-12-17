@@ -203,6 +203,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       // Extract voice-only text (remove directions)
       let voiceOnlyText = scriptToUse
         .replace(/\[.*?\]/g, "")
+        .replace(/\((?:sung|singing|sings|spoken)\)\s*/gi, "")
         .replace(/VOICE.*?:\n/g, "")
         .replace(/"/g, "")
         .replace(/\n{2,}/g, " ")
@@ -233,6 +234,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
         const msg = err instanceof Error ? err.message : (typeof err === 'string' ? err : 'Voice generation failed: ' + JSON.stringify(err));
         setGenerationError(msg);
         setPipelineStep("idle");
+        if (!audioGenerated) setScriptApproved(false);
         return;
       }
 
@@ -368,7 +370,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
         const timelineSegs: TimelineSegment[] = [{
           id: "voice-1", label: "Voice", start: 2,
           end: 2 + voiceDuration, volume: 100, track: "voice",
-          audioUrl: voiceUrl,
+          audioUrl: voiceUrl, text: voiceOnlyText, voiceId: selectedVoiceId,
         }];
         if (generatedMusicUrl) {
           timelineSegs.push({
@@ -978,6 +980,12 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
             onRegenerateAudio={scriptApproved || audioGenerated ? () => handleGenerateAudio() : undefined}
             isGenerating={pipelineStep !== "idle" && pipelineStep !== "complete"}
           />
+
+          {generationError && (
+            <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 text-sm text-red-400">
+              {generationError} Press the button again to retry.
+            </p>
+          )}
 
           {/* Approve Script Button (shown before first audio generation) */}
           {mode === "hybrid" && !scriptApproved && (

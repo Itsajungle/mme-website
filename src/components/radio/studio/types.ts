@@ -37,6 +37,8 @@ export interface StudioClip {
   fadeIn: number;
   fadeOut: number;
   fx: ClipFx;
+  text?: string;           // the words, for voice clips (lets a line be re-voiced)
+  voiceId?: string;        // the voice that read it
 }
 
 export interface StudioState {

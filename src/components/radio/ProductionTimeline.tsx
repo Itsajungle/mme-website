@@ -29,6 +29,8 @@ export interface TimelineSegment {
   volume: number; // 0-100
   track: "voice" | "music" | "sfx";
   audioUrl?: string;
+  text?: string;
+  voiceId?: string;
   ducking?: {
     underVoice: boolean;
     duckLevel: number;
