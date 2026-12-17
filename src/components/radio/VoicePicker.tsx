@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2, Play, Search, Square, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DeliveryControls, applyDelivery, deliveryKey, type Delivery } from "./Delivery";
 
 export interface PickerVoice {
   id: string;
@@ -13,6 +14,7 @@ export interface PickerVoice {
   description: string;
   gender: string;
   accent?: string;
+  age?: string;
 }
 
 type Scope = "recommended" | "all";
@@ -23,11 +25,15 @@ export function VoicePicker({
   value,
   onChange,
   sampleLine,
+  delivery,
+  onDeliveryChange,
 }: {
   roster: PickerVoice[];
   value: string;
   onChange: (voice: PickerVoice) => void;
   sampleLine: string;
+  delivery: Delivery;
+  onDeliveryChange: (d: Delivery) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("recommended");
@@ -44,21 +50,22 @@ export function VoicePicker({
 
   const current = roster.find((v) => v.id === value) ?? library?.find((v) => v.id === value);
 
-  // Load the full library the first time "All voices" is opened.
+  // Load the voice library when the panel first opens: it carries each voice's own description.
   useEffect(() => {
-    if (scope !== "all" || library) return;
+    if (!open || library) return;
     let cancelled = false;
     fetch("/api/audio/voices")
       .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
         const list: PickerVoice[] = (d.voices ?? []).map(
-          (v: { id: string; name: string; description?: string; gender?: string; accent?: string }) => ({
+          (v: { id: string; name: string; description?: string; gender?: string; accent?: string; age?: string }) => ({
             id: v.id,
             name: v.name,
             description: v.description ?? "",
             gender: (v.gender ?? "").toLowerCase(),
             accent: v.accent ?? "",
+            age: v.age ?? "",
           })
         );
         setLibrary(list);
@@ -67,9 +74,17 @@ export function VoicePicker({
     return () => {
       cancelled = true;
     };
-  }, [scope, library]);
+  }, [open, library]);
 
   useEffect(() => () => audio.current?.pause(), []);
+
+  // Each voice's own published description, where the library has one.
+  const details = useMemo(() => new Map((library ?? []).map((v) => [v.id, v])), [library]);
+  const describe = (v: PickerVoice) => details.get(v.id)?.description || v.description;
+  const profile = (v: PickerVoice) => {
+    const d = details.get(v.id) ?? v;
+    return [d.accent, d.age, d.gender].filter(Boolean).join(" · ").replace(/_/g, " ");
+  };
 
   const voices = useMemo(() => {
     const source = scope === "recommended" ? roster : library ?? [];
@@ -96,7 +111,8 @@ export function VoicePicker({
       return;
     }
     setErr("");
-    const key = `${v.id}::${text}`;
+    const spoken = applyDelivery(text, delivery);
+    const key = `${v.id}::${deliveryKey(delivery)}::${text}`;
     let url = cache.current.get(key);
     if (!url) {
       setBusy(v.id);
@@ -104,7 +120,7 @@ export function VoicePicker({
         const res = await fetch("/api/audio/voice-generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, voiceId: v.id }),
+          body: JSON.stringify({ text: spoken.text, voiceId: v.id, settings: spoken.settings }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.url) throw new Error(data.error || "Couldn't play that voice. Try again.");
@@ -138,7 +154,7 @@ export function VoicePicker({
         >
           <span className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-text">{current?.name || "Select voice..."}</span>
-            <span className="truncate text-xs text-text-muted">{current?.description}</span>
+            <span className="truncate text-xs text-text-muted">{current ? describe(current) : ""}</span>
           </span>
           <span className="ml-3 flex shrink-0 items-center gap-1 text-xs text-accent">
             {open ? "Done" : "Listen and choose"}
@@ -168,6 +184,11 @@ export function VoicePicker({
               className="mt-1 w-full rounded-lg border border-border bg-bg-deep px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
             />
           </label>
+
+          <div className="mt-3">
+            <DeliveryControls value={delivery} onChange={onDeliveryChange} />
+            <p className="mt-1 text-[11px] text-text-muted">The delivery you set here is used for the test line and for the finished ad.</p>
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg border border-border p-0.5">
@@ -234,9 +255,9 @@ export function VoicePicker({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-text">
                       {v.name}
-                      {v.accent && scope === "all" && <span className="ml-2 text-[10px] uppercase tracking-wider text-text-muted">{v.accent}</span>}
+                      {profile(v) && <span className="ml-2 text-[10px] uppercase tracking-wider text-text-muted">{profile(v)}</span>}
                     </p>
-                    <p className="truncate text-xs text-text-muted">{v.description}</p>
+                    <p className="line-clamp-2 text-xs text-text-muted">{describe(v)}</p>
                   </div>
                   {chosen ? (
                     <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-accent"><Check size={13} /> Chosen</span>

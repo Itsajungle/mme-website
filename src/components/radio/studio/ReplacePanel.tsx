@@ -9,6 +9,7 @@ import { Check, Loader2, Play, RefreshCw, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IRISH_VOICES } from "@/lib/audio-engine/irish-voices";
 import type { StudioClip, TrackRole } from "./types";
+import { DEFAULT_DELIVERY, DeliveryControls, applyDelivery, type Delivery } from "../Delivery";
 
 export interface Replacement {
   url: string;
@@ -70,7 +71,7 @@ interface Take {
 function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Replacement) => void }) {
   const [text, setText] = useState(clip.text ?? "");
   const [gender, setGender] = useState<"all" | "male" | "female">("all");
-  const [speed, setSpeed] = useState(1);
+  const [delivery, setDelivery] = useState<Delivery>(DEFAULT_DELIVERY);
   const [busy, setBusy] = useState<string | null>(null);
   const [takes, setTakes] = useState<Take[]>([]);
   const [current, setCurrent] = useState<Take | null>(null);
@@ -81,9 +82,9 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
   const [library, setLibrary] = useState<{ id: string; name: string; style: string; gender: string; featured?: boolean }[] | null>(null);
   const [libraryErr, setLibraryErr] = useState("");
 
-  // Load the whole voice library the first time "All voices" is opened.
+  // Load the voice library: it carries each voice's own description.
   useEffect(() => {
-    if (scope !== "all" || library) return;
+    if (library) return;
     let cancelled = false;
     fetch("/api/audio/voices")
       .then((r) => r.json())
@@ -102,7 +103,9 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
     return () => {
       cancelled = true;
     };
-  }, [scope, library]);
+  }, [library]);
+
+  const ownStyle = new Map((library ?? []).map((v) => [v.id, v.style]));
 
   const source: { id: string; name: string; style: string; gender: string; featured?: boolean }[] =
     scope === "recommended" ? IRISH_VOICES : library ?? [];
@@ -124,10 +127,11 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
     setBusy(voiceId);
     setErr("");
     try {
+      const spoken = applyDelivery(text.trim(), delivery);
       const r = await postJson<{ url: string; duration: number }>("/api/audio/voice-generate", {
-        text: text.trim(),
+        text: spoken.text,
         voiceId,
-        settings: speed !== 1 ? { speed } : undefined,
+        settings: spoken.settings,
       });
       const take = { voiceId, voiceName, url: r.url, duration: r.duration };
       setTakes((t) => [...t, take]);
@@ -154,15 +158,7 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
           placeholder="Type or paste the words this voice should say…"
           className="w-full rounded-lg border border-border bg-bg-deep px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
         />
-        <label className="flex items-center gap-2 text-xs text-text-muted">
-          Pace
-          <input
-            type="range" min={0.8} max={1.2} step={0.05} value={speed}
-            onChange={(e) => { setSpeed(Number(e.target.value)); setTakes([]); setCurrent(null); }}
-            className="w-28 accent-[var(--green)]"
-          />
-          <span className="w-10 font-mono">{speed.toFixed(2)}×</span>
-        </label>
+        <DeliveryControls value={delivery} onChange={(d) => { setDelivery(d); setTakes([]); setCurrent(null); }} />
 
         {current ? (
           <div className="space-y-2 rounded-lg border border-border bg-bg-deep p-3">
@@ -245,7 +241,7 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
                     {v.id === clip.voiceId && <span className="ml-1.5 rounded bg-white/10 px-1 text-[9px] uppercase text-text-muted">In the ad now</span>}
                     {heard && <span className="ml-1.5 rounded bg-accent/15 px-1 text-[9px] uppercase text-accent">Heard</span>}
                   </span>
-                  <span className="block truncate text-[10px] text-text-muted">{v.style}</span>
+                  <span className="line-clamp-2 block text-[10px] text-text-muted">{ownStyle.get(v.id) || v.style}</span>
                 </span>
               </button>
             );

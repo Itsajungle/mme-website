@@ -25,6 +25,8 @@ type Drag =
   | { kind: "move"; id: string; startX: number; origStart: number; origTrack: string; moved: boolean }
   | { kind: "trim-l"; id: string; startX: number; orig: StudioClip }
   | { kind: "trim-r"; id: string; startX: number; orig: StudioClip }
+  | { kind: "fade-in"; id: string; startX: number; orig: StudioClip }
+  | { kind: "fade-out"; id: string; startX: number; orig: StudioClip }
   | { kind: "scrub"; startX: number };
 
 export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-ad" }: { title?: string; defaultLength?: number; adName?: string }) {
@@ -231,6 +233,14 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
         const o = drag.orig;
         const dur = Math.min(Math.max(0.1, q(o.duration + dx)), o.sourceDuration - o.offset);
         updateClip(drag.id, { duration: dur }, false);
+      } else if (drag.kind === "fade-in") {
+        const o = drag.orig;
+        const room = Math.max(0, o.duration - o.fadeOut - 0.05);
+        updateClip(drag.id, { fadeIn: Math.round(Math.min(Math.max(0, o.fadeIn + dx), room) * 20) / 20 }, false);
+      } else if (drag.kind === "fade-out") {
+        const o = drag.orig;
+        const room = Math.max(0, o.duration - o.fadeIn - 0.05);
+        updateClip(drag.id, { fadeOut: Math.round(Math.min(Math.max(0, o.fadeOut - dx), room) * 20) / 20 }, false);
       }
     };
     const onUp = () => {
@@ -419,7 +429,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
                       <div
                         key={c.id}
                         className={cn(
-                          "absolute top-1.5 overflow-hidden rounded-md border text-[10px]",
+                          "group absolute top-1.5 overflow-hidden rounded-md border text-[10px]",
                           style.clip, isSel ? `${style.border} ring-2 ring-white/40` : "border-white/10",
                           drag?.kind === "move" && drag.id === c.id ? "cursor-grabbing" : "cursor-grab"
                         )}
@@ -436,6 +446,34 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
                           <span className="truncate">{c.name}</span>
                           {c.fx !== "none" && <span className="rounded bg-black/40 px-1 text-[9px]">{FX_OPTIONS.find((f) => f.key === c.fx)?.label}</span>}
                         </div>
+                        {/* fade curves */}
+                        {c.fadeIn > 0 && (
+                          <svg className="pointer-events-none absolute left-0 top-0 h-full" style={{ width: c.fadeIn * pxPerSec }} viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <line x1="0" y1="100" x2="100" y2="0" stroke="white" strokeOpacity="0.75" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                          </svg>
+                        )}
+                        {c.fadeOut > 0.06 && (
+                          <svg className="pointer-events-none absolute right-0 top-0 h-full" style={{ width: c.fadeOut * pxPerSec }} viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <line x1="0" y1="0" x2="100" y2="100" stroke="white" strokeOpacity="0.75" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                          </svg>
+                        )}
+                        {/* fade handles: drag the top corners inward */}
+                        {w > 36 && (
+                          <>
+                            <div
+                              title={`Fade in ${c.fadeIn.toFixed(2)}s — drag right to lengthen`}
+                              className={cn("absolute top-0 z-10 h-3.5 w-3.5 -translate-x-1/2 cursor-col-resize rounded-full border border-black/40 bg-white shadow transition-opacity", isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
+                              style={{ left: Math.min(Math.max(8, c.fadeIn * pxPerSec), w - 8) }}
+                              onPointerDown={(e) => { e.stopPropagation(); setSelected(c.id); beginDrag(e, { kind: "fade-in", id: c.id, startX: e.clientX, orig: c }); }}
+                            />
+                            <div
+                              title={`Fade out ${c.fadeOut.toFixed(2)}s — drag left to lengthen`}
+                              className={cn("absolute top-0 z-10 h-3.5 w-3.5 translate-x-1/2 cursor-col-resize rounded-full border border-black/40 bg-white shadow transition-opacity", isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
+                              style={{ right: Math.min(Math.max(8, c.fadeOut * pxPerSec), w - 8) }}
+                              onPointerDown={(e) => { e.stopPropagation(); setSelected(c.id); beginDrag(e, { kind: "fade-out", id: c.id, startX: e.clientX, orig: c }); }}
+                            />
+                          </>
+                        )}
                         {/* trim handles */}
                         <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize hover:bg-white/40" onPointerDown={(e) => { setSelected(c.id); beginDrag(e, { kind: "trim-l", id: c.id, startX: e.clientX, orig: c }); }} />
                         <div className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize hover:bg-white/40" onPointerDown={(e) => { setSelected(c.id); beginDrag(e, { kind: "trim-r", id: c.id, startX: e.clientX, orig: c }); }} />

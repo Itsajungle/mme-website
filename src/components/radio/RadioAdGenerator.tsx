@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Mic,
@@ -22,6 +22,7 @@ import { ComProdScore } from "./ComProdScore";
 import type { TimelineSegment } from "./ProductionTimeline";
 import { IRISH_VOICES } from "@/lib/audio-engine/irish-voices";
 import { VoicePicker } from "./VoicePicker";
+import { DEFAULT_DELIVERY, applyDelivery, type Delivery } from "./Delivery";
 
 const TRIGGER_TYPES = [
   "Weather", "Sport", "News", "Culture", "Traffic", "Seasonal", "Industry", "Breaking",
@@ -88,6 +89,9 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       : VOICE_ROSTER[0].id // Default: Paul, Irish broadcaster
   );
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [delivery, setDelivery] = useState<Delivery>(DEFAULT_DELIVERY);
+  const deliveryRef = useRef(delivery);
+  deliveryRef.current = delivery;
   const [musicUrl, setMusicUrl] = useState("");
   const [sfxUrls, setSfxUrls] = useState<string[]>([]);
   const [stemVoiceUrl, setStemVoiceUrl] = useState("");
@@ -222,7 +226,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       let voiceUrl: string;
       let voiceDuration: number;
       try {
-        const voiceResult = await engine.generateSpeech(voiceOnlyText, selectedVoiceId);
+        const voiceResult = await engine.generateSpeech(applyDelivery(voiceOnlyText, deliveryRef.current).text, selectedVoiceId, applyDelivery(voiceOnlyText, deliveryRef.current).settings);
         voiceUrl = voiceResult.url;
         voiceDuration = voiceResult.duration;
         setAudioUrl(voiceUrl);
@@ -477,7 +481,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
     if (!voiceOnlyText) return;
     setRegenerating("voice");
     try {
-      const result = await engine.generateSpeech(voiceOnlyText, selectedVoiceId);
+      const result = await engine.generateSpeech(applyDelivery(voiceOnlyText, deliveryRef.current).text, selectedVoiceId, applyDelivery(voiceOnlyText, deliveryRef.current).settings);
       setStemVoiceUrl(result.url);
       setStemVoiceDuration(result.duration);
       await handleRemix(result.url, result.duration);
@@ -764,6 +768,8 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
             roster={VOICE_ROSTER}
             value={selectedVoiceId}
             sampleLine={brand.logoLine || brand.name}
+            delivery={delivery}
+            onDeliveryChange={setDelivery}
             onChange={(v) => {
               if (!VOICE_ROSTER.some((r) => r.id === v.id)) {
                 setExtraVoices((xs) => [...xs, { id: v.id, name: v.name, description: v.description, gender: v.gender === "female" ? "female" : "male" }]);
