@@ -2,7 +2,7 @@
 // Everything here runs inside the Next.js server (Node runtime) only.
 
 import { execFile } from "child_process";
-import { restoreAudio } from "./store";
+import { keepAudio, restoreAudio } from "./store";
 import { promisify } from "util";
 import { join } from "path";
 import { randomUUID } from "crypto";
@@ -63,6 +63,8 @@ export async function cleanToMp3(inputPath: string, prefix: string): Promise<{ f
     ],
     { timeout: 120000 }
   );
+  // Keep a permanent copy straight away, so a clip survives a restart even if it has never been played.
+  void keepAudio(filename);
   return { filename, path: out, duration: await probeDuration(out) };
 }
 
@@ -180,7 +182,9 @@ export function buildRenderArgs(req: RenderRequest, files: string[], outPath: st
     if (clip.fadeOut > 0) chain.push(`afade=t=out:st=${n(Math.max(0, dur - clip.fadeOut))}:d=${n(Math.min(clip.fadeOut, dur))}`);
     chain.push(`volume=${n(Math.max(0, clip.gain))}`);
     const delay = Math.round(Math.max(0, clip.start) * 1000);
-    chain.push(`adelay=${delay}|${delay}`, `apad=whole_dur=${n(total)}`, `atrim=duration=${n(total)}`);
+    // Timestamps are rebuilt before the final trim. Without this, a clip that starts part-way into
+    // its file (a trimmed or split clip, a line from a conversation take) lost its delay and played at 0.
+    chain.push(`adelay=${delay}|${delay}`, `apad=whole_dur=${n(total)}`, "asetpts=N/SR/TB", `atrim=duration=${n(total)}`);
     filters.push(`[${i}:a]${chain.join(",")}[c${i}]`);
     const list = perTrack.get(clip.track) || [];
     list.push(`[c${i}]`);
