@@ -9,9 +9,9 @@ const WORD_TARGETS: Record<string, { min: number; max: number; label: string }> 
 };
 
 const CONVERSATION_TARGETS: Record<string, { min: number; max: number; label: string }> = {
-  "15": { min: 26, max: 32, label: "15-second stinger" },
-  "30": { min: 56, max: 64, label: "30-second spot" },
-  "60": { min: 118, max: 132, label: "60-second feature" },
+  "15": { min: 22, max: 27, label: "15-second stinger" },
+  "30": { min: 48, max: 56, label: "30-second spot" },
+  "60": { min: 104, max: 116, label: "60-second feature" },
 };
 
 const SYSTEM_PROMPT = `You are a senior radio copywriter specialising in UK and Irish broadcast advertising. You create broadcast-ready radio scripts that comply with Ofcom Broadcasting Code, ASA/CAP regulations, and BCAP standards.
