@@ -103,10 +103,13 @@ export async function generateSpeech(
       }
     } catch { /* proceed with defaults */ }
   }
-  const modelId = settings.modelId || process.env.VOICE_MODEL_ID || "eleven_v3";
+  // v4 keeps a voice's own regional accent; v3 flattened library voices towards neutral southern English.
+  // VOICE_MODEL_OVERRIDE is the only env switch, so an old VOICE_MODEL_ID setting cannot pin the previous model.
+  const modelId = settings.modelId || process.env.VOICE_MODEL_OVERRIDE || "eleven_v4";
   const isV3 = modelId.startsWith("eleven_v3");
+  const isV4 = modelId.startsWith("eleven_v4");
   // v3 only accepts stability presets 0 (creative), 0.5 (natural), 1 (robust)
-  const rawStability = settings.stability ?? (isV3 ? 0.5 : 0.75);
+  const rawStability = settings.stability ?? (isV3 || isV4 ? 0.5 : 0.75);
   const stability = isV3 ? [0, 0.5, 1].reduce((a, b) => (Math.abs(b - rawStability) < Math.abs(a - rawStability) ? b : a)) : rawStability;
   const body = {
     text,
@@ -114,9 +117,9 @@ export async function generateSpeech(
     voice_settings: {
       stability,
       similarity_boost: settings.similarityBoost ?? (isCloned ? 0.95 : 0.8),
-      style: settings.style ?? (isV3 ? undefined : 0.05),
+      style: isV4 ? undefined : settings.style ?? (isV3 ? undefined : 0.05), // v4 has no style control
       use_speaker_boost: settings.useSpeakerBoost ?? true,
-      ...(settings.speed ? { speed: settings.speed } : {}),
+      ...(settings.speed && !isV4 ? { speed: settings.speed } : {}), // v4 has no speed control
     },
   };
 
