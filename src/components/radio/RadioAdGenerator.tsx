@@ -21,6 +21,7 @@ import { AudioPreview } from "./AudioPreview";
 import { ComProdScore } from "./ComProdScore";
 import type { TimelineSegment } from "./ProductionTimeline";
 import { IRISH_VOICES } from "@/lib/audio-engine/irish-voices";
+import { VoicePicker } from "./VoicePicker";
 
 const TRIGGER_TYPES = [
   "Weather", "Sport", "News", "Culture", "Traffic", "Seasonal", "Industry", "Breaking",
@@ -62,7 +63,8 @@ interface RadioAdGeneratorProps {
 }
 
 export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGeneratorProps) {
-  const VOICE_ROSTER = getVoiceRoster();
+  const [extraVoices, setExtraVoices] = useState<{ id: string; name: string; description: string; gender: "male" | "female" }[]>([]);
+  const VOICE_ROSTER = [...getVoiceRoster(), ...extraVoices.filter((x) => !getVoiceRoster().some((v) => v.id === x.id))];
   const engine = useAudioEngine();
 
   // Step wizard state
@@ -757,88 +759,19 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
             </div>
           </div>
 
-          {/* Voice Selection */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-text">
-              <Volume2 size={14} className="inline mr-1.5 text-accent" />
-              Voice
-            </label>
-            <div className="relative">
-              <button
-                onClick={() => setVoiceOpen(!voiceOpen)}
-                className="flex w-full items-center justify-between rounded-lg border border-border bg-bg-input px-4 py-3 text-sm text-text hover:border-border-hover transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="text-text">
-                    {VOICE_ROSTER.find(v => v.id === selectedVoiceId)?.name || "Select voice..."}
-                  </span>
-                  <span className="text-xs text-text-muted">
-                    {VOICE_ROSTER.find(v => v.id === selectedVoiceId)?.description}
-                  </span>
-                </span>
-                <ChevronDown
-                  size={16}
-                  className={cn("text-text-muted transition-transform", voiceOpen && "rotate-180")}
-                />
-              </button>
-              <AnimatePresence>
-                {voiceOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-border bg-bg-card shadow-xl"
-                  >
-                    <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-text-muted border-b border-border">
-                      Female Voices
-                    </div>
-                    {VOICE_ROSTER.filter(v => v.gender === "female").map((v) => (
-                      <button
-                        key={v.id}
-                        onClick={() => {
-                          setSelectedVoiceId(v.id);
-                          setVoiceOpen(false);
-                          if (step === 3) setStep(4);
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors",
-                          selectedVoiceId === v.id
-                            ? "bg-accent/10 text-accent"
-                            : "text-text-secondary hover:bg-bg-card-hover hover:text-text"
-                        )}
-                      >
-                        <span className="font-medium">{v.name}</span>
-                        <span className="text-xs text-text-muted">{v.description}</span>
-                      </button>
-                    ))}
-                    <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-text-muted border-b border-t border-border">
-                      Male Voices
-                    </div>
-                    {VOICE_ROSTER.filter(v => v.gender === "male").map((v) => (
-                      <button
-                        key={v.id}
-                        onClick={() => {
-                          setSelectedVoiceId(v.id);
-                          setVoiceOpen(false);
-                          if (step === 3) setStep(4);
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors",
-                          selectedVoiceId === v.id
-                            ? "bg-accent/10 text-accent"
-                            : "text-text-secondary hover:bg-bg-card-hover hover:text-text"
-                        )}
-                      >
-                        <span className="font-medium">{v.name}</span>
-                        <span className="text-xs text-text-muted">{v.description}</span>
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
+          {/* Voice Selection: listen first, then choose */}
+          <VoicePicker
+            roster={VOICE_ROSTER}
+            value={selectedVoiceId}
+            sampleLine={brand.logoLine || brand.name}
+            onChange={(v) => {
+              if (!VOICE_ROSTER.some((r) => r.id === v.id)) {
+                setExtraVoices((xs) => [...xs, { id: v.id, name: v.name, description: v.description, gender: v.gender === "female" ? "female" : "male" }]);
+              }
+              setSelectedVoiceId(v.id);
+              if (step === 3) setStep(4);
+            }}
+          />
         
           {/* Music Bed Selection (Hybrid) */}
           {mode === "hybrid" && (
