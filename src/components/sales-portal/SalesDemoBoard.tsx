@@ -407,6 +407,8 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
               key={openProspect.id || "new"}
               prospect={openProspect}
               ads={specAds.filter((a) => a.prospectId === openProspect.id)}
+              stationId={stationId}
+              stationName={stationName}
               onSave={async (p) => { const saved = await saveProspect(p); setOpenProspect(saved); return saved; }}
               onClose={() => setOpenProspect(null)}
               onMakeSpecAd={(p) => {

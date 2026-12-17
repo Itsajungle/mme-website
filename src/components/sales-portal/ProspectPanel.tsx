@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { BUSINESS_TYPES } from "@/lib/sales-portal/types";
 import { PIPELINE_STAGES, SALES_REPS, type PipelineStageId, type Temperature } from "@/lib/sales-portal/demo-data";
 import type { Prospect, SpecAd } from "@/lib/sales-portal/prospects";
+import { PitchBuilder } from "./PitchBuilder";
 
 const input = "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none";
 const label = "mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-muted";
@@ -18,12 +19,16 @@ export function ProspectPanel({
   onSave,
   onMakeSpecAd,
   onClose,
+  stationId,
+  stationName,
 }: {
   prospect: Prospect;
   ads: SpecAd[];
   onSave: (p: Prospect) => Promise<Prospect>;
   onMakeSpecAd: (p: Prospect) => void;
   onClose: () => void;
+  stationId: string;
+  stationName: string;
 }) {
   const [p, setP] = useState<Prospect>(prospect);
   const [dirty, setDirty] = useState(!prospect.id);
@@ -255,6 +260,9 @@ export function ProspectPanel({
           </div>
         )}
       </div>
+
+      {/* The pitch built around those ads */}
+      {p.saved && p.id && <PitchBuilder key={`${p.id}-${ads.length}`} prospect={p} ads={ads} stationId={stationId} stationName={stationName} />}
     </div>
   );
 }
