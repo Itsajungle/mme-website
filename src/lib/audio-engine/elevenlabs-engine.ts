@@ -109,7 +109,8 @@ export async function generateSpeech(
   const isV3 = modelId.startsWith("eleven_v3");
   const isV4 = modelId.startsWith("eleven_v4");
   // v3 only accepts stability presets 0 (creative), 0.5 (natural), 1 (robust)
-  const rawStability = settings.stability ?? (isV3 || isV4 ? 0.5 : 0.75);
+  // 0.75 on v4: looser settings let a regional accent wander from take to take.
+  const rawStability = settings.stability ?? (isV3 ? 0.5 : 0.75);
   const stability = isV3 ? [0, 0.5, 1].reduce((a, b) => (Math.abs(b - rawStability) < Math.abs(a - rawStability) ? b : a)) : rawStability;
   const body = {
     text,

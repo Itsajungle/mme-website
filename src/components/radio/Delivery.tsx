@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 
 export interface Delivery {
   mood: string;
-  /** 0 = performs freely, 0.5 = natural, 1 = steady and consistent */
+  /** steadiness sent to the voice engine: 1 = holds the voice and accent tightest, 0.75 = balanced, 0.5 = looser */
   expressiveness: number;
   /** 1 = normal pace */
   speed: number;
 }
 
-export const DEFAULT_DELIVERY: Delivery = { mood: "natural", expressiveness: 0.5, speed: 1 };
+export const DEFAULT_DELIVERY: Delivery = { mood: "natural", expressiveness: 0.75, speed: 1 };
 
 const MOODS: { key: string; label: string; direction: string }[] = [
   { key: "natural", label: "Natural", direction: "" },
@@ -27,10 +27,12 @@ const MOODS: { key: string; label: string; direction: string }[] = [
   { key: "intimate", label: "Close and quiet", direction: "[softly, intimate]" },
 ];
 
+// Listening tests (Dec 2026): at looser settings the same voice gives a different strength of
+// regional accent on every take. Steadier settings hold it.
 const FREEDOM: { value: number; label: string; hint: string }[] = [
-  { value: 0, label: "Performs freely", hint: "Most expressive, least predictable" },
-  { value: 0.5, label: "Natural", hint: "Balanced" },
-  { value: 1, label: "Steady", hint: "Most consistent, least colour" },
+  { value: 1, label: "Holds the accent", hint: "Steadiest. The voice and its accent stay put from take to take" },
+  { value: 0.75, label: "Balanced", hint: "A little more colour, accent still held" },
+  { value: 0.5, label: "Looser", hint: "More varied, but a regional accent can soften or wander between takes" },
 ];
 
 /** Turn a delivery choice into the text and settings sent to the voice engine. */
@@ -67,7 +69,7 @@ export function DeliveryControls({ value, onChange }: { value: Delivery; onChang
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex items-center gap-1">
-          <span className="mr-1 w-16 text-[10px] font-bold uppercase tracking-wider text-text-muted">Freedom</span>
+          <span className="mr-1 w-16 text-[10px] font-bold uppercase tracking-wider text-text-muted">Steadiness</span>
           <div className="flex rounded-lg border border-border p-0.5">
             {FREEDOM.map((f) => (
               <button
