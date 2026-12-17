@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { readFile, stat } from "fs/promises";
 import { join } from "path";
+import { isKept, keepAudio, restoreAudio, storeEnabled } from "@/lib/audio-engine/store";
 
 const AUDIO_DIR = "/tmp/mme-audio";
 
 export async function GET(request: NextRequest) {
   const filename = request.nextUrl.searchParams.get("file");
-
   if (!filename) {
     return Response.json({ error: "Missing file parameter" }, { status: 400 });
   }
@@ -20,9 +20,17 @@ export async function GET(request: NextRequest) {
   const filepath = join(AUDIO_DIR, sanitized);
 
   try {
-    const fileStat = await stat(filepath);
-    if (!fileStat.isFile()) {
-      return Response.json({ error: "Not found" }, { status: 404 });
+    // The working copy is lost when the site restarts: bring it back from permanent storage.
+    let store = storeEnabled() ? "kept" : "off";
+    const restoredNow = !(await stat(filepath).then((s) => s.isFile(), () => false));
+    if (restoredNow) {
+      if (!(await restoreAudio(sanitized))) {
+        return Response.json({ error: "Audio file not found" }, { status: 404 });
+      }
+      store = "restored";
+    } else if (storeEnabled() && !isKept(sanitized)) {
+      // First time this clip is played: keep a permanent copy before answering.
+      store = (await keepAudio(sanitized)) ? "kept" : "failed";
     }
 
     const buffer = await readFile(filepath);
@@ -41,6 +49,7 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "public, max-age=3600",
         "Accept-Ranges": "bytes",
         "Access-Control-Allow-Origin": "*",
+        "X-Audio-Store": store,
       },
     });
   } catch {

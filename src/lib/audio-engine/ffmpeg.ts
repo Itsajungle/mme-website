@@ -2,6 +2,7 @@
 // Everything here runs inside the Next.js server (Node runtime) only.
 
 import { execFile } from "child_process";
+import { restoreAudio } from "./store";
 import { promisify } from "util";
 import { join } from "path";
 import { randomUUID } from "crypto";
@@ -84,6 +85,8 @@ export async function resolveAudioUrl(audioUrl: string): Promise<string> {
     const file = new URL(audioUrl, "http://localhost").searchParams.get("file") || "";
     const safe = file.replace(/[^a-zA-Z0-9._-]/g, "");
     if (!safe || safe !== file) throw new Error("Invalid audio reference");
+    // The working copy is lost when the site restarts: bring it back from permanent storage.
+    if (!(await restoreAudio(safe))) throw new Error("That audio is no longer on the server. Please make the clip again.");
     return join(dir, safe);
   }
   if (audioUrl.startsWith("/")) {

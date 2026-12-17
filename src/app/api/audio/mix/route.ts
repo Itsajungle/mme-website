@@ -3,6 +3,7 @@ import { join } from "path";
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { restoreAudio } from "@/lib/audio-engine/store";
 
 const execFileAsync = promisify(execFile);
 
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
           const url = new URL(seg.audioUrl, "http://localhost");
           const file = url.searchParams.get("file");
           filePath = file ? join(outDir, file) : seg.audioUrl;
+          // The working copy is lost when the site restarts: bring it back from permanent storage.
+          if (file) await restoreAudio(file);
         } else if (seg.audioUrl.startsWith("/")) {
           filePath = join(process.cwd(), "public", seg.audioUrl);
         } else if (seg.audioUrl.startsWith("http")) {
