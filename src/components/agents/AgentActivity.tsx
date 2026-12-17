@@ -64,7 +64,7 @@ const SIMULATED_ACTIVITIES: ActivityItem[] = [
     id: "act-7",
     agentName: "Retail EP",
     agentTier: 2,
-    action: "Revised sale event script for Murphy's Furniture to hit quality bar",
+    action: "Revised a furniture retailer's sale script to hit the quality bar",
     timestamp: "52 min ago",
     brandSlug: "murphys-furniture",
   },

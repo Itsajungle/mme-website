@@ -25,6 +25,22 @@ export function StationAnalyticsPanel({ stationSlug }: StationAnalyticsPanelProp
     { label: 'Top Sector', value: analytics.topSector || 'N/A', icon: Trophy, isText: true },
   ];
 
+  // No campaigns have aired on this station yet: say so, rather than show a row of zeros.
+  if (analytics.totalReach === 0 && analytics.avgPopScore === 0) {
+    return (
+      <div className="rounded-xl border border-border bg-bg-card p-6">
+        <h2 className="font-heading text-lg font-semibold text-text mb-2">Station Analytics</h2>
+        <p className="text-sm text-text-secondary">
+          Results appear here once this station's first campaigns have aired: plays, reach, response
+          and which moments worked best, by advertiser and by sector.
+        </p>
+        <p className="mt-2 text-xs text-text-muted">
+          Reach and audience figures come from the station's own data.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
