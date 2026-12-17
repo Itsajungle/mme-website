@@ -14,7 +14,7 @@ RULES FOR THE REWRITE
 - Keep the spoken word count within three words of the original. If the note adds words, cut the same number elsewhere. Radio runs to the second.
 - Keep the advertiser's name and the closing line.
 - NEVER INVENT A FACT. No price, saving, percentage, date, product name, phone number, address or claim may appear unless it is already in the script. This is the one rule that outranks the note.
-- If the note needs a fact the script does not contain (a real price, a normal price, a date), do the rest of the change and leave a clearly marked gap for it in square brackets, in capitals, for example: [ADVERTISER TO CONFIRM: normal price and sale price]. A gap is correct. A made-up figure is a serious fault.
+- If the note needs a fact the script does not contain (a real price, a normal price, a date), do the rest of the change and leave a clearly marked gap for it in square brackets, in capitals, for example: [ADVERTISER TO CONFIRM: product, normal price and sale price]. That includes the name of any product, range, model or service: if the script does not name one, do not name one, bracket it. A gap is correct. A made-up figure or name is a serious fault.
 - Irish/British English, matching the script.
 
 Return ONLY the revised script as plain text. No commentary, no quotation marks, no markdown.`;
