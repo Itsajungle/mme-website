@@ -32,6 +32,7 @@ HOW TO REVIEW
 - Quote the offending words where you can, so the writer can find them.
 - Every fix must be one concrete instruction a copywriter can carry out without asking a question, and it must not make the script longer unless you also say what to cut.
 - Severity: "high" = breaks a house rule badly enough to hold the ad back. "medium" = weakens it. "low" = polish.
+- Never put a made-up price, saving, date, phone number or claim in a fix, not even as an example. If the real figure is missing, tell the writer to get it from the advertiser.
 - If the script is sound, say so with a single "low" note. Do not manufacture criticism.
 - Plain British English. No jargon the advertiser would not understand. Never name any software, tool or supplier.
 
