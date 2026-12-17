@@ -29,7 +29,7 @@ type Drag =
   | { kind: "fade-out"; id: string; startX: number; orig: StudioClip }
   | { kind: "scrub"; startX: number };
 
-export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-ad" }: { title?: string; defaultLength?: number; adName?: string }) {
+export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-ad", onExported }: { title?: string; defaultLength?: number; adName?: string; onExported?: (r: { mp3Url?: string; wavUrl?: string; duration: number }) => void }) {
   const [state, setState] = useState<StudioState>({ tracks: defaultTracks(), clips: [], length: defaultLength });
   const [past, setPast] = useState<StudioState[]>([]);
   const [future, setFuture] = useState<StudioState[]>([]);
@@ -294,6 +294,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
       const data = await res.json();
       if (!res.ok) throw new Error(data.details ? `${data.error}: ${data.details}` : data.error || "Export failed");
       setExported(data);
+      onExported?.(data);
     } catch (e) {
       setExportErr(e instanceof Error ? e.message : "Export failed");
     } finally {

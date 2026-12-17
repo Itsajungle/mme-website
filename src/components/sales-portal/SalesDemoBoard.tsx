@@ -47,6 +47,7 @@ import { SALES_REPS } from "@/lib/sales-portal/demo-data";
 import { getDemoLocale } from "@/lib/demo-locale";
 import { useProspects, blankProspect, type Prospect } from "@/lib/sales-portal/prospects";
 import { ProspectPanel } from "./ProspectPanel";
+import { SalesFullStudio } from "./SalesFullStudio";
 type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
@@ -146,6 +147,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
   specForRef.current = specFor;
   const [briefSeed, setBriefSeed] = useState(0);
   const [filedMsg, setFiledMsg] = useState("");
+  const [studioMode, setStudioMode] = useState<"quick" | "full">("quick");
   const adCounts = specAds.reduce<Record<string, number>>((m, a) => { m[a.prospectId] = (m[a.prospectId] || 0) + 1; return m; }, {});
 
   // A finished ad made from a prospect's record is filed on that record.
@@ -452,6 +454,18 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
             Spec ad for <span className="font-semibold">{specFor.name}</span>.{" "}
             <span className="text-text-muted">{filedMsg || "The finished ad is filed on their record."}</span>
           </p>
+          <div className="flex rounded-lg border border-border p-0.5">
+            {([["quick", "Quick ad"], ["full", "Full studio"]] as const).map(([key, title]) => (
+              <button
+                key={key}
+                onClick={() => setStudioMode(key)}
+                title={key === "quick" ? "One click: script, voice, music and mix" : "Choose voices, write a conversation, add a jingle, mix it yourself"}
+                className={cn("rounded-md px-3 py-1 text-xs font-medium", studioMode === key ? "bg-accent text-bg" : "text-text-muted hover:text-text")}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
           <button onClick={() => { setOpenProspect(specFor); setActiveTab("pipeline"); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:border-accent">
             Back to prospect
           </button>
@@ -543,8 +557,18 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
         )}
       </AnimatePresence>
 
+      {/* Full studio for this prospect: the ad generator, Jingle Studio and Studio */}
+      {specFor && studioMode === "full" && (
+        <SalesFullStudio
+          key={`${specFor.id}-${briefSeed}`}
+          prospect={specFor}
+          stationId={stationId}
+          onFinished={(ad) => void fileSpecAd({ advertiserName: specFor.name, keyMessage: specFor.offer || undefined, script: ad.script, audioUrl: ad.audioUrl, duration: ad.duration })}
+        />
+      )}
+
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className={cn("grid grid-cols-1 lg:grid-cols-3 gap-6", specFor && studioMode === "full" && "hidden")}>
         {/* Left Column: Brief Form or Script Editor */}
         <div className="lg:col-span-2 space-y-6">
           <AnimatePresence mode="wait">

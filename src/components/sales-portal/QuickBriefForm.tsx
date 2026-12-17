@@ -8,6 +8,7 @@ import {
   BUSINESS_TYPES,
   TONES,
   DURATIONS,
+  VOICE_ROSTER,
   type DemoAdBrief,
   type BusinessType,
   type Tone,
@@ -34,6 +35,8 @@ export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled, 
   const [duration, setDuration] = useState(30);
   const [tone, setTone] = useState<Tone>("friendly");
   const [mode, setMode] = useState<GenerationMode>("automated");
+  const [voices, setVoices] = useState<"one" | "two">("one");
+  const [voiceId, setVoiceId] = useState("");
   const [showBusinessDropdown, setShowBusinessDropdown] = useState(false);
 
   const canSubmit =
@@ -51,9 +54,11 @@ export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled, 
       keyMessage: keyMessage.trim(),
       duration,
       tone,
-      mode,
+      mode: voices === "two" ? "automated" : mode,
       stationId,
       repId,
+      voices,
+      voiceId: voiceId || undefined,
     });
   }
 
@@ -201,6 +206,49 @@ export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled, 
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Voices */}
+        <div>
+          <label className="block text-xs font-medium text-text-secondary mb-1.5">
+            <Mic size={12} className="inline mr-1" />
+            Voices
+          </label>
+          <div className="flex rounded-lg border border-border overflow-hidden">
+            {([["one", "One voice"], ["two", "Conversation"]] as const).map(([key, title], i) => (
+              <button
+                key={key}
+                onClick={() => setVoices(key)}
+                disabled={loading}
+                className={cn(
+                  "flex-1 px-3 py-2 text-xs font-medium transition-all",
+                  i > 0 && "border-l border-border",
+                  voices === key ? "bg-accent/10 text-accent" : "text-text-secondary hover:text-text hover:bg-white/5"
+                )}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          <select
+            value={voiceId}
+            onChange={(e) => setVoiceId(e.target.value)}
+            disabled={loading}
+            className="mt-2 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
+          >
+            <option value="">{voices === "two" ? "Announcer: chosen automatically" : "Voice: chosen automatically to suit the tone"}</option>
+            <optgroup label="Female">
+              {VOICE_ROSTER.filter((v) => v.gender === "female").map((v) => <option key={v.id} value={v.id}>{v.name} · {v.description}</option>)}
+            </optgroup>
+            <optgroup label="Male">
+              {VOICE_ROSTER.filter((v) => v.gender === "male").map((v) => <option key={v.id} value={v.id}>{v.name} · {v.description}</option>)}
+            </optgroup>
+          </select>
+          <p className="text-[10px] text-text-muted mt-1">
+            {voices === "two"
+              ? "Two characters play a scene and are cast automatically. To hear and choose every voice, or edit line by line, use Full studio."
+              : "To audition voices before choosing, use Full studio."}
+          </p>
         </div>
 
         {/* Mode toggle */}

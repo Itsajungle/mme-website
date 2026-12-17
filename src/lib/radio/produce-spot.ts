@@ -1,7 +1,7 @@
 // Turn a script into a finished spot on the server: voice, music bed, one sound effect, mixed and levelled.
 // Used by the sales team's spec ad builder.
 
-import { generateSpeech, generateMusic, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
+import { generateSpeech, generateDialogue, generateMusic, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, type RenderClip, type RenderTrack } from "@/lib/audio-engine/ffmpeg";
 
 /** The words a voice should read: production cues, labels and quote marks removed. */
@@ -24,6 +24,7 @@ export interface ProducedSpot {
 export async function produceSpot(o: {
   script: string;
   voiceId: string;
+  dialogue?: { text: string; voiceId: string }[]; // a conversation, voiced as one take
   duration: number;
   tone: string;
   businessType: string;
@@ -36,7 +37,9 @@ export async function produceSpot(o: {
 
   // The voice is required. Music and effects are added when they can be made.
   const [voice, music, sfx] = await Promise.all([
-    generateSpeech(text, o.voiceId, { stability: 0.75 }),
+    o.dialogue && o.dialogue.length >= 2
+      ? generateDialogue(o.dialogue, { stability: 0.75 })
+      : generateSpeech(text, o.voiceId, { stability: 0.75 }),
     generateMusic(
       `Instrumental background music bed, no vocals, no singing, ${o.musicStyle}, for a ${o.tone} ${o.businessType} radio ad, ${o.duration} seconds, gentle underscore`,
       o.duration + 4

@@ -101,6 +101,8 @@ export interface DemoAdBrief {
   mode: GenerationMode;
   stationId: string;
   repId: string;
+  voices?: "one" | "two"; // "two" asks for a conversation between characters
+  voiceId?: string;        // the rep's own choice of voice; automatic when absent
 }
 
 // ── Generate Request/Response ───────────────────────────────

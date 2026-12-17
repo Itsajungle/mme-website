@@ -152,6 +152,7 @@ export async function POST(request: Request) {
     // The book-driven writer is the first choice. The template is the safety net.
     const uk = localeForStation(body.stationId) === "uk";
     let generated: GeneratedScript = templateScript();
+    let aiCast: { name?: string; gender?: string }[] = [];
     try {
       const aiRes = await writeRadioScript({
         promotion: body.keyMessage,
@@ -163,22 +164,25 @@ export async function POST(request: Request) {
         locations: [],
         logoLine: body.advertiserName,
         market: uk ? "uk" : "ie",
+        voices: body.voices === "two" ? "two" : "one",
       });
       if (aiRes.status === 200) {
         const ai = aiRes.data;
         if (Array.isArray(ai.segments) && ai.segments.some((seg: { type: string }) => seg.type === "voice")) {
           const segments: ScriptSegment[] = ai.segments.map(
-            (seg: { type: string; text?: string; direction?: string }) => {
+            (seg: { type: string; text?: string; direction?: string; speaker?: string; delivery?: string }) => {
               if (seg.type === "voice") {
                 const text = String(seg.text ?? "");
-                return { type: "voice" as const, text, duration: text.split(/\s+/).filter(Boolean).length / 2.5 };
+                const speaker = seg.speaker ? String(seg.speaker).toUpperCase().replace(/[^A-Z0-9 '-]/g, "").trim() || undefined : undefined;
+                const delivery = seg.delivery ? String(seg.delivery).replace(/[()\[\]:\n"]/g, "").trim() || undefined : undefined;
+                return { type: "voice" as const, text, duration: text.split(/\s+/).filter(Boolean).length / 2.5, speaker, delivery };
               }
               const direction = String(seg.direction ?? "");
               return { type: seg.type === "sfx" ? ("sfx" as const) : ("music" as const), text: "", duration: 2, direction };
             }
           );
           const fullText = segments
-            .map((seg) => (seg.type === "voice" ? `VOICE:\n"${seg.text}"` : seg.direction ?? ""))
+            .map((seg) => (seg.type === "voice" ? `VOICE${seg.speaker ? ` — ${seg.speaker}${seg.delivery ? ` (${seg.delivery})` : ""}` : ""}:\n"${seg.text}"` : seg.direction ?? ""))
             .filter(Boolean)
             .join("\n\n");
           generated = {
@@ -188,6 +192,7 @@ export async function POST(request: Request) {
             wordCount: Number(ai.wordCount) || generated.wordCount,
             estimatedDuration: Number(ai.estimatedDuration) || generated.estimatedDuration,
           };
+          aiCast = Array.isArray(ai.cast) ? ai.cast : [];
         }
       }
     } catch (aiErr) {
@@ -195,7 +200,9 @@ export async function POST(request: Request) {
     }
 
     // Step 4: Select voice based on tone
-    const voice = selectVoice(body.tone, uk);
+    const roster = (uk ? UK_VOICE_ROSTER : VOICE_ROSTER) as { id: string; name: string; gender: string }[];
+    const chosenVoice = body.voiceId ? roster.find((v) => v.id === body.voiceId) : undefined;
+    const voice = (chosenVoice ?? selectVoice(body.tone, uk)) as (typeof VOICE_ROSTER)[number];
     const musicStyle = selectMusicGenre(body.tone, body.businessType);
     const sfxSpots = selectSfxSpots(body.businessType);
 
@@ -232,7 +239,33 @@ export async function POST(request: Request) {
     try {
       // Voice, music bed and a sound effect, mixed into a finished spot.
       // Made directly here: this route calling its own site over the network failed silently.
+      // A conversation: cast each character by gender, with the announcer on the chosen voice.
+      const spokenSegs = generated.segments.filter((s) => s.type === "voice");
+      const names = Array.from(new Set(spokenSegs.map((s) => s.speaker).filter(Boolean))) as string[];
+      let dialogue: { text: string; voiceId: string }[] | undefined;
+      if (names.length >= 2) {
+        const used = new Set<string>();
+        const castVoice = new Map<string, string>();
+        for (const name of names) {
+          const hint = aiCast.find((c) => String(c.name || "").trim().toUpperCase() === name);
+          const g = String(hint?.gender || "").toLowerCase();
+          const gender = g.startsWith("f") ? "female" : g.startsWith("m") ? "male" : "";
+          const pick =
+            (name === "ANNOUNCER" && !used.has(voice.id) ? roster.find((v) => v.id === voice.id) : undefined) ||
+            roster.find((v) => !used.has(v.id) && v.id !== voice.id && (!gender || v.gender === gender)) ||
+            roster.find((v) => !used.has(v.id)) ||
+            roster[0];
+          used.add(pick.id);
+          castVoice.set(name, pick.id);
+        }
+        dialogue = spokenSegs.map((s) => ({
+          text: (s.delivery ? `[${s.delivery}] ` : "") + s.text,
+          voiceId: castVoice.get(s.speaker || names[0]) || voice.id,
+        }));
+      }
+
       const spot = await produceSpot({
+        dialogue,
         script: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
         voiceId: voice.id,
         duration: body.duration,

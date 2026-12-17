@@ -95,16 +95,17 @@ interface RadioAdGeneratorProps {
   brand: Brand;
   mode: "automated" | "hybrid";
   onAudioGenerated?: (segments: TimelineSegment[], duration: string) => void;
+  initialPromotion?: string; // start with the brief filled in (sales spec ads)
 }
 
-export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGeneratorProps) {
+export function RadioAdGenerator({ brand, mode, onAudioGenerated, initialPromotion }: RadioAdGeneratorProps) {
   const [extraVoices, setExtraVoices] = useState<{ id: string; name: string; description: string; gender: "male" | "female" }[]>([]);
   const VOICE_ROSTER = [...getVoiceRoster(), ...extraVoices.filter((x) => !getVoiceRoster().some((v) => v.id === x.id))];
   const engine = useAudioEngine();
 
   // Step wizard state
-  const [step, setStep] = useState(1);
-  const [promotion, setPromotion] = useState("");
+  const [step, setStep] = useState(initialPromotion && initialPromotion.trim().length > 10 ? 3 : 1);
+  const [promotion, setPromotion] = useState(initialPromotion ?? "");
   const [triggerType, setTriggerType] = useState("");
   const [triggerOpen, setTriggerOpen] = useState(false);
   const [triggerOther, setTriggerOther] = useState("");
