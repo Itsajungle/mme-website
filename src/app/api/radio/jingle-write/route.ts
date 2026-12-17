@@ -1,10 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { CRA_JINGLE_PRINCIPLES } from "@/lib/radio/creative-principles";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const SYSTEM = `You are a top commercial radio jingle writer working for an Irish/UK radio production house.
 From a short brief you write a sung jingle: catchy, singable lyrics plus a precise musical style description.
+
+${CRA_JINGLE_PRINCIPLES}
 
 LYRICS RULES
 - Write for singing, not speaking: strong rhymes, steady metre, short lines, a hook that repeats.

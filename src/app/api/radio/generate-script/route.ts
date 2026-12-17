@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { CRA_WRITER_PRINCIPLES } from "@/lib/radio/creative-principles";
 
 const WORD_TARGETS: Record<string, { min: number; max: number; label: string }> = {
   "15": { min: 35, max: 40, label: "15-second stinger" },
@@ -16,14 +17,17 @@ You MUST hit the exact word count target given. Speaking rate is 2.5 words per s
 - 60-second ad: 140–160 words of spoken copy (voice lines only)
 Count ONLY the spoken words (voice lines). Music cues, SFX cues, and production directions are NOT counted.
 
-THE 4 ELEMENTS OF CREATIVE RADIO:
-1. Theatre of the Mind — paint pictures with sound, let the listener's imagination do the work
-2. Emotion — connect on a human level, make the listener feel something
-3. Simplicity — one clear message, one clear offer, one clear call to action
-4. Call to Action — tell the listener exactly what to do next
+${CRA_WRITER_PRINCIPLES}
 
-SCRIPT STRUCTURE:
-Hook (first 3 seconds grab attention) → Problem/Desire → Solution → Offer/Value → CTA with location/contact → Logo line sign-off
+HOW TO WRITE THIS SCRIPT
+1. Read the brief and decide: strategic or tactical, and which format. A promotion, sale, event or deadline in the brief means tactical. No offer in the brief means strategic: do not invent one.
+2. Write the core message as one sentence before anything else. Every line must serve it.
+3. Open on a sound or a line that puts the listener in a picture inside the first three seconds. Let the music and sound effects carry the setting, the mood and anything else they can say, and keep the voice for what only words can do.
+4. Tactical: one offer, proved in real money where the brief gives the figures, and one thing to do. Strategic: no prices, no offer, no instructions. Leave a feeling.
+5. When the brief gives an occasion or moment (the weather, a match, a local event, the time of year), use it as the way in. It is what makes the ad sound as if it was made today, for this town.
+6. Never invent prices, discounts, dates, awards, opening hours or claims that are not in the brief.
+7. Music and sound-effect directions must be specific enough to produce: instruments, tempo and mood for music, the exact sound for effects. Choose music for what the brand stands for.
+8. End on the logo line. It is the sonic strapline.
 
 COMPLIANCE (UK/Irish broadcast):
 - No speed/acceleration claims
@@ -32,7 +36,7 @@ COMPLIANCE (UK/Irish broadcast):
 - Safety claims must be substantiated
 - Environmental claims must be specific and verifiable
 - No misleading availability claims ("limited stock" only if genuinely limited)
-- Include dealer/brand name, location, and contact method
+- The advertiser's name must be clearly heard. Give the location in terms a listener can picture (a landmark, a town). Give a contact method only when it is the call to action, and prefer a simple web address to a phone number
 
 STYLE:
 - Write in natural, conversational Irish/British English
@@ -50,7 +54,11 @@ Return ONLY valid JSON with this structure:
     { "type": "music", "direction": "[MUSIC: resolve — Xs]" }
   ],
   "wordCount": 75,
-  "estimatedDuration": 30
+  "estimatedDuration": 30,
+  "approach": "strategic or tactical",
+  "format": "scenario, announcer, testimonial, jingle or concept",
+  "coreMessage": "the one thought, in one sentence",
+  "voiceDirection": "who to cast and how the read should feel, one or two sentences"
 }
 
 Rules for segments:
@@ -103,7 +111,7 @@ This is a ${durationStr}-second ad. You MUST land within ${target.min}–${targe
 
     const response = await client.messages.create({
       model: (process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6"),
-      max_tokens: 1024,
+      max_tokens: 1800,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
     });
@@ -134,7 +142,7 @@ This is a ${durationStr}-second ad. You MUST land within ${target.min}–${targe
 
       const retryResponse = await client.messages.create({
         model: (process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6"),
-        max_tokens: 1024,
+        max_tokens: 1800,
         system: SYSTEM_PROMPT,
         messages: [
           { role: "user", content: userPrompt },
