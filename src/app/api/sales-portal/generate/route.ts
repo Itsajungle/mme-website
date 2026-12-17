@@ -3,6 +3,7 @@ import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/
 import { localeForStation } from "@/lib/demo-locale";
 import { writeRadioScript } from "@/lib/radio/write-script";
 import { produceSpot } from "@/lib/radio/produce-spot";
+import { reviewScript, scoreFromReview } from "@/lib/radio/review-script";
 import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
 import type { GenerateRequest, GenerateResponse } from "@/lib/sales-portal/types";
 import { VOICE_ROSTER, TONE_VOICE_MAP } from "@/lib/sales-portal/types";
@@ -225,6 +226,8 @@ export async function POST(request: Request) {
     // AUTOMATED mode: generate full audio pipeline
     // Steps 5-8: Voice → Music → SFX → Mix (simulated for demo)
     let audioUrl: string | null = null;
+    // The score comes from the same review the creative director screen uses. It runs while the audio is made.
+    const reviewing = reviewScript(generated.fullText, body.advertiserName);
 
     try {
       // Voice, music bed and a sound effect, mixed into a finished spot.
@@ -251,7 +254,8 @@ export async function POST(request: Request) {
 
     // Step 9: Calculate ComProd Score
     const voiceText = generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" ");
-    const { score, reason } = calculateComProdScore(voiceText, body.duration, body.tone, body.businessType, sfxSpots.length);
+    void voiceText;
+    const { score, reason } = scoreFromReview(await reviewing);
 
     const response: GenerateResponse = {
       success: true,

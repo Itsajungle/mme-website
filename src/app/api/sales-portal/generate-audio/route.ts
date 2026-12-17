@@ -1,5 +1,6 @@
 import type { GenerateAudioRequest, GenerateAudioResponse } from "@/lib/sales-portal/types";
 import { produceSpot } from "@/lib/radio/produce-spot";
+import { reviewScript, scoreFromReview } from "@/lib/radio/review-script";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
 
     // Generate voice audio from edited script
     let audioUrl: string | null = null;
+    // The score comes from the same review the creative director screen uses. It runs while the audio is made.
+    const reviewing = reviewScript(body.editedScript, "the advertiser");
 
     try {
       const spot = await produceSpot({
@@ -75,13 +78,7 @@ export async function POST(request: Request) {
     }
 
     // Calculate metrics
-    const { score, reason } = calculateComProdScore(
-      body.editedScript,
-      body.duration ?? 30,
-      body.tone ?? "friendly",
-      body.businessType ?? "Other",
-      2
-    );
+    const { score, reason } = scoreFromReview(await reviewing);
 
     if (!audioUrl) {
       // Say so plainly: a placeholder tone passed off as the ad helps nobody.
