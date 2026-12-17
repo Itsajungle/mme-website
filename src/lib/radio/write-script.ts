@@ -8,6 +8,12 @@ const WORD_TARGETS: Record<string, { min: number; max: number; label: string }> 
   "60": { min: 140, max: 160, label: "60-second feature" },
 };
 
+const CONVERSATION_TARGETS: Record<string, { min: number; max: number; label: string }> = {
+  "15": { min: 26, max: 32, label: "15-second stinger" },
+  "30": { min: 56, max: 64, label: "30-second spot" },
+  "60": { min: 118, max: 132, label: "60-second feature" },
+};
+
 const SYSTEM_PROMPT = `You are a senior radio copywriter specialising in UK and Irish broadcast advertising. You create broadcast-ready radio scripts that comply with Ofcom Broadcasting Code, ASA/CAP regulations, and BCAP standards.
 
 CRITICAL — WORD COUNT DISCIPLINE:
@@ -74,7 +80,8 @@ const CONVERSATION_BRIEF = `VOICES: A CONVERSATION. Write this as a scenario pla
 - It must sound like two real people talking: short turns, an interruption, a half-finished sentence, the small human noises written as words ("Mm.", "Oh!", "Ha!"). People who know each other do not recite product facts at one another. The characters play the situation. ANNOUNCER, or one character turning to the listener, carries the brand, the offer and the thing to do.
 - Humour helps when the brand is the hero of the joke and never the butt of it.
 - Keep each voice segment to one speaker's turn. No turn longer than about 25 words unless it is ANNOUNCER.
-- Add "cast": [{ "name": "SARAH", "gender": "female or male", "age": "30s", "character": "one line on who they are and how they sound" }], one entry per speaker, ANNOUNCER included if used. Three speakers at most.
+- A conversation is spoken more slowly than a single read. The word count target given below REPLACES the one in your instructions.
+- The JSON MUST include a top-level "cast" array, placed BEFORE "segments": [{ "name": "SARAH", "gender": "female or male", "age": "30s", "character": "one line on who they are and how they sound" }], one entry per speaker, ANNOUNCER included if used. Three speakers at most.
 - "format" is "scenario". The word count covers every speaker together.
 `;
 
@@ -98,7 +105,8 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
     } = body;
 
     const durationStr = String(duration).replace("s", "");
-    const target = WORD_TARGETS[durationStr];
+    // A played scene runs slower than a single read: pauses, reactions, turn-taking.
+    const target = (voices === "two" ? CONVERSATION_TARGETS : WORD_TARGETS)[durationStr];
     if (!target) {
       return { status: 400, data: { error: "Invalid duration. Use 15, 30, or 60." } };
     }
