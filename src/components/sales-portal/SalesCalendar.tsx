@@ -5,11 +5,11 @@ import { CALENDAR_EVENTS, getRepCalendarColor } from "@/lib/sales-portal/demo-da
 import { Clock, Video, Phone, Users } from "lucide-react";
 
 const WEEK_DAYS = [
-  { label: "Mon 31 Mar", date: "2026-03-31" },
-  { label: "Tue 1 Apr", date: "2026-04-01" },
-  { label: "Wed 2 Apr", date: "2026-04-02" },
-  { label: "Thu 3 Apr", date: "2026-04-03" },
-  { label: "Fri 4 Apr", date: "2026-04-04" },
+  { label: weekLabel(0), date: "2026-03-31" },
+  { label: weekLabel(1), date: "2026-04-01" },
+  { label: weekLabel(2), date: "2026-04-02" },
+  { label: weekLabel(3), date: "2026-04-03" },
+  { label: weekLabel(4), date: "2026-04-04" },
 ];
 
 const TYPE_ICON = {
@@ -102,4 +102,16 @@ export function SalesCalendar() {
       </div>
     </div>
   );
+}
+
+
+/** Label for the nth weekday of the current working week (next week when viewed at a weekend). */
+function weekLabel(index: number): string {
+  const d = new Date();
+  const dow = d.getDay(); // 0 Sun … 6 Sat
+  const toMonday = dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow;
+  d.setDate(d.getDate() + toMonday + index);
+  return d
+    .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+    .replace(",", "");
 }

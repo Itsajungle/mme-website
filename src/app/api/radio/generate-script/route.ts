@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
       businessType,
       locations,
       logoLine,
+      market,
     } = body;
 
     const durationStr = String(duration).replace("s", "");
@@ -103,6 +104,7 @@ LOGO LINE (must appear at end of voice copy): "${logoLine || brandName}"
 PROMOTION/OFFER: ${promotion}
 TRIGGER/OCCASION: ${triggerType || "general"}
 TONE: ${tone || "friendly"}
+MARKET: ${market === "uk" ? "United Kingdom. British English, pounds sterling, British references. No Irish idiom or spellings of place." : market === "ie" ? "Ireland. Irish English, euro." : "Ireland or the UK, as the brief implies."}
 
 WORD COUNT TARGET: ${target.min}–${target.max} words of spoken copy (voice segments only).
 This is a ${durationStr}-second ad. You MUST land within ${target.min}–${target.max} words. Count carefully before responding.`;

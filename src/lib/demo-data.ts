@@ -1,3 +1,5 @@
+import { UK_BRANDS } from "@/lib/demo-data-uk";
+
 export type BrandStatus = "active" | "onboarding" | "paused";
 
 export interface BrandLocation {
@@ -527,6 +529,9 @@ export const DEMO_BRANDS: Brand[] = [
     lastActivity: "2026-03-24",
   },
 ];
+
+// UK demo advertisers live in their own file and join the same list.
+DEMO_BRANDS.push(...UK_BRANDS);
 
 export function getBrandsByStation(stationSlug: string): Brand[] {
   return DEMO_BRANDS.filter((b) => b.stationSlug === stationSlug);

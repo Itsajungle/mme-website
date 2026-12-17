@@ -1,3 +1,4 @@
+import { getDemoLocale } from "@/lib/demo-locale";
 // Script generator — AI-based script generation with template fallback
 // Primary: calls /api/radio/generate-script (Claude AI)
 // Fallback: uses intelligent templates with brand context
@@ -47,6 +48,7 @@ export async function generateScriptAI(input: ScriptInput): Promise<GeneratedScr
       businessType: input.brand.sector,
       locations: input.brand.locations,
       logoLine: input.brand.logoLine,
+      market: getDemoLocale(),
     }),
   });
 

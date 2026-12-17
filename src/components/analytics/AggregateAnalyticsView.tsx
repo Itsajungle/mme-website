@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { CUR } from "@/lib/demo-locale";
 import { motion } from 'framer-motion';
 import { DollarSign } from 'lucide-react';
 import { PopScoreGauge } from './charts/PopScoreGauge';
@@ -128,14 +129,14 @@ export function AggregateAnalyticsView({ brandSlug, stationSlug }: AggregateAnal
             <DollarSign className="mx-auto mb-2 text-text-muted" size={20} />
             <p className="text-sm text-text-muted mb-1">Campaign Cost</p>
             <p className="text-2xl font-bold text-text">
-              €{crossMedia.totalCampaignCost.toLocaleString()}
+              {CUR()}{crossMedia.totalCampaignCost.toLocaleString()}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-bg-deep p-5 text-center">
             <DollarSign className="mx-auto mb-2 text-green-400" size={20} />
             <p className="text-sm text-text-muted mb-1">Attributed Revenue</p>
             <p className="text-2xl font-bold text-green-400">
-              €{crossMedia.totalAttributedRevenue.toLocaleString()}
+              {CUR()}{crossMedia.totalAttributedRevenue.toLocaleString()}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-bg-deep p-5 text-center">

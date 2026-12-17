@@ -25,7 +25,7 @@ const SIMULATED_ACTIVITIES: ActivityItem[] = [
     id: "act-2",
     agentName: "Motoring EP",
     agentTier: 2,
-    action: "Generated new 30s script for Tadg Riordan Motors spring campaign",
+    action: "Generated a new 30s script for a motoring campaign",
     timestamp: "8 min ago",
     brandSlug: "tadg-riordan-motors",
   },

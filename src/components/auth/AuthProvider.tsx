@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { getClientByEmail, type Client } from "@/lib/clients";
+import { setDemoLocale, localeForClientId } from "@/lib/demo-locale";
 
 export type UserRole = "station-operator" | "brand-client";
 
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (parsed.role === "brand-client") {
         const brandCred = BRAND_CREDENTIALS.find((c) => c.email === parsed.email);
         if (brandCred) {
+          setDemoLocale("ie");
           setBrandClient(brandCred.user);
           setRole("brand-client");
           setClient(null);
@@ -72,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (parsed.role === "station-operator") {
         const found = getClientByEmail(parsed.email);
         if (found) {
+          setDemoLocale(localeForClientId(found.id));
           setClient(found);
           setRole("station-operator");
           setBrandClient(null);
@@ -90,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (c) => c.email === email && c.password === password,
     );
     if (brandCred) {
+      setDemoLocale("ie");
       setBrandClient(brandCred.user);
       setRole("brand-client");
       setClient(null);
@@ -101,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const found = getClientByEmail(email);
     if (!found) return "Invalid email or password";
     if (found.password !== password) return "Invalid email or password";
+    setDemoLocale(localeForClientId(found.id));
     setClient(found);
     setRole("station-operator");
     setBrandClient(null);
@@ -109,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    setDemoLocale("ie");
     setClient(null);
     setBrandClient(null);
     setRole(null);

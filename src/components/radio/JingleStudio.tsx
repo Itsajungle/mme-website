@@ -5,6 +5,7 @@ import { Check, ClipboardCopy, Loader2, Music2, PenLine, Send, Sparkles, Upload 
 import { cn } from "@/lib/utils";
 import { sendToStudio } from "./studio/bus";
 
+import { getDemoLocale } from "@/lib/demo-locale";
 interface Draft {
   title: string;
   style: string;
@@ -20,8 +21,11 @@ interface Take {
   source: "generated" | "imported";
 }
 
-const EXAMPLE =
+const EXAMPLE_IE =
   "Need a jingle for O'Reilly's Butchers in Rathfarnham. Make it upbeat and jolly with multiple male voices and one female voice. Make it rhyme with all sorts of puns about how they source fantastic meat and then how competitive they are. Do it in a traditional Irish pub singalong style.";
+const EXAMPLE_UK =
+  "Need a jingle for Hartley's Butchers in Harrogate. Make it upbeat and jolly with multiple male voices and one female voice. Make it rhyme with all sorts of puns about how they source fantastic meat and then how competitive they are. Do it in a brass-band-meets-pub-singalong style.";
+const getExample = () => (getDemoLocale() === "uk" ? EXAMPLE_UK : EXAMPLE_IE);
 
 export function JingleStudio({ brandName }: { brandName?: string }) {
   const [brief, setBrief] = useState("");
@@ -113,12 +117,12 @@ export function JingleStudio({ brandName }: { brandName?: string }) {
           value={brief}
           onChange={(e) => setBrief(e.target.value)}
           rows={4}
-          placeholder={EXAMPLE}
+          placeholder={getExample()}
           className="w-full rounded-xl border border-border bg-bg-deep px-4 py-3 text-sm text-text placeholder:text-text-muted/70 focus:border-fuchsia-400 focus:outline-none"
         />
         <div className="flex flex-wrap items-center gap-2">
           {!brief && (
-            <button onClick={() => setBrief(EXAMPLE)} className="text-[11px] text-text-muted underline-offset-2 hover:text-text hover:underline">Use the example</button>
+            <button onClick={() => setBrief(getExample())} className="text-[11px] text-text-muted underline-offset-2 hover:text-text hover:underline">Use the example</button>
           )}
           <div className="ml-auto flex rounded-lg border border-border bg-bg-deep p-0.5">
             {[15, 30, 60].map((s) => (

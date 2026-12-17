@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+import { onDemoLocale, swapInPlace, getDemoLocale } from "@/lib/demo-locale";
 /* ── Mock data for Sunshine 106.8 ────────────────────── */
 const mockProspectorData = {
   newProspects: [
@@ -62,6 +63,73 @@ const mockDirectorFeedback = [
   { type: "suggest" as const, text: "The pricing slide should lead with the cross-media bundle — that's the differentiator vs. a standard rate card." },
   { type: "approve" as const, text: "Demo ad quality is excellent. The voice and music choices match the Sunshine brand." },
 ];
+
+/* ── UK mock data (Nation Radio UK). All businesses invented for the demonstration. ── */
+const ukProspectorData: typeof mockProspectorData = {
+  newProspects: [
+    { name: "Harcastle Motor Group", sector: "Motoring", reason: "3 competitors on-air, they're not. Showrooms in four of the station's strongest areas.", score: 92 },
+    { name: "Wrenfield Hotels", sector: "Hospitality", reason: "Wedding and spa season approaching. Social presence strong but no radio.", score: 87 },
+    { name: "Oakhaven Garden Centres", sector: "Retail", reason: "Two new centres opening in spring. Heavy press spend detected.", score: 84 },
+  ],
+  upsellOpps: [
+    { name: "Fennick & Lowe Motor Group", sector: "Motoring", current: "£8,000/mo", potential: "£24,000/mo", reason: "Only running weekday spots. Weekend drive-time untapped." },
+    { name: "The Copper Kettle Pub Company", sector: "Hospitality", current: "£3,000/mo", potential: "£9,000/mo", reason: "Six Nations season plus a social combination could treble the return." },
+  ],
+  lapsedClients: [
+    { name: "Pennyfarthing Building Society", sector: "Financial", lastOnAir: "Apr 2026", spend: "£84,000/yr", reason: "Marketing manager changed. New contact identified on LinkedIn." },
+    { name: "Marlowe Outdoor Clothing", sector: "Retail", lastOnAir: "Nov 2025", spend: "£54,000/yr", reason: "Moved budget to social. MME cross-media pitch could win them back." },
+    { name: "Northlight Windows", sector: "Home Improvement", lastOnAir: "Jul 2025", spend: "£40,000/yr", reason: "Said 'radio doesn't work for us any more'. Sector research shows otherwise." },
+  ],
+};
+
+const ukAnalystData: typeof mockAnalystData = {
+  prospect: "Harcastle Motor Group",
+  sector: "Motoring",
+  adSpend: [
+    { channel: "Social", value: "£9,000/mo", detail: "Facebook, Instagram" },
+    { channel: "Print", value: "£6,000/mo", detail: "Regional press" },
+    { channel: "Radio", value: "None", detail: "Not detected" },
+    { channel: "Digital", value: "£5,000/mo", detail: "Google Ads" },
+  ],
+  totalSpend: "£20,000/mo estimated",
+  competitors: [
+    { name: "Fennick & Lowe Motor Group", onAir: true, station: "Nation Radio UK", spend: "£8,000/mo", notes: "Active campaign, weekday drive-time" },
+    { name: "Ashby Vale Motors", onAir: true, station: "Nation Radio UK + regional", spend: "£12,000/mo", notes: "Multi-station, sports sponsorship" },
+    { name: "Drayton Car Supermarket", onAir: false, station: "—", spend: "—", notes: "Heavy social spend, no radio presence" },
+    { name: "Kingsmere Motor Company", onAir: true, station: "Nation Radio UK", spend: "£5,000/mo", notes: "Seasonal campaigns only" },
+  ],
+  insight: "3 of 4 direct competitors are on-air. Harcastle is the largest group in its areas WITHOUT radio. Estimated £240,000/yr total ad budget — a 15% radio allocation would be £36,000/yr, well within their range.",
+  recommendation: "Lead with competitive gap analysis. Show them what Fennick & Lowe sounds like on-air (live demo). Position as 'your competitors are already here — you're the one they're not hearing.'",
+};
+
+const ukPresentationSlides: typeof mockPresentationSlides = [
+  { title: "Station Identity", desc: "Nation Radio UK idents, logo animation, and brand intro", color: "text-accent" },
+  { title: "Market & Reach", desc: "Listening figures, coverage and audience profile, from the station's own data", color: "text-blue-400" },
+  { title: "The Sound of Nation", desc: "Audio montage — what it feels like to be on Nation Radio UK", color: "text-amber-400" },
+  { title: "Your Competitors On-Air", desc: "Fennick & Lowe and Kingsmere are already reaching your customers", color: "text-red-400" },
+  { title: "What YOU Could Sound Like", desc: "Live AI-generated demo ad for Harcastle Motor Group", color: "text-purple-400" },
+  { title: "Social + MME", desc: "Cross-media moment marketing — radio + social from one platform", color: "text-pink-400" },
+  { title: "The Package", desc: "Pricing, launch timeline, and ROI projections", color: "text-accent" },
+];
+
+const ukDirectorFeedback: typeof mockDirectorFeedback = [
+  { type: "approve" as const, text: "Strong competitive positioning — the 'your competitors are here' angle is powerful for this prospect." },
+  { type: "suggest" as const, text: "Add a testimonial or case study from Fennick & Lowe showing ROI. Social proof from their own sector." },
+  { type: "suggest" as const, text: "The pricing slide should lead with the cross-media bundle — that's the differentiator vs. a standard rate card." },
+  { type: "approve" as const, text: "Demo ad quality is excellent. The voice and music choices match the Nation brand." },
+];
+
+const ieProspectorData = { ...mockProspectorData };
+const ieAnalystData = { ...mockAnalystData };
+const iePresentationSlides = [...mockPresentationSlides];
+const ieDirectorFeedback = [...mockDirectorFeedback];
+onDemoLocale((locale) => {
+  const uk = locale === "uk";
+  swapInPlace(mockProspectorData, uk ? { ...ukProspectorData } : { ...ieProspectorData });
+  swapInPlace(mockAnalystData, uk ? { ...ukAnalystData } : { ...ieAnalystData });
+  swapInPlace(mockPresentationSlides, uk ? ukPresentationSlides : iePresentationSlides);
+  swapInPlace(mockDirectorFeedback, uk ? ukDirectorFeedback : ieDirectorFeedback);
+});
 
 /* ── Agent definitions ───────────────────────────────── */
 const agents = [
@@ -232,7 +300,7 @@ function PresentationPanel() {
     <div className="space-y-4 animate-in fade-in duration-300">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-bold text-text">Pitch Deck: Fitzgerald's Garage</h4>
+          <h4 className="text-sm font-bold text-text">Pitch Deck: {mockAnalystData.prospect}</h4>
           <p className="text-xs text-text-muted">7 slides, auto-generated from agent intelligence</p>
         </div>
         {!building && (
@@ -284,7 +352,7 @@ function DirectorPanel() {
       <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
         <div>
           <h4 className="text-base font-bold text-text">Sales Director Review</h4>
-          <span className="text-xs text-amber-400">Fitzgerald's Garage — Pitch Deck</span>
+          <span className="text-xs text-amber-400">{mockAnalystData.prospect} — Pitch Deck</span>
         </div>
         <div className="text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-400/10">
@@ -405,8 +473,8 @@ export function SalesAssistantDemo({ stationName }: SalesAssistantDemoProps) {
             <h5 className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-3">Rep Dashboard</h5>
             {[
               { label: "Prospects Found", value: "3", color: "text-accent" },
-              { label: "Upsell Pipeline", value: "€4,800/mo", color: "text-blue-400" },
-              { label: "Win-Back Revenue", value: "€26,400/yr", color: "text-amber-400" },
+              { label: "Upsell Pipeline", value: getDemoLocale() === "uk" ? "£22,000/mo" : "€4,800/mo", color: "text-blue-400" },
+              { label: "Win-Back Revenue", value: getDemoLocale() === "uk" ? "£178,000/yr" : "€26,400/yr", color: "text-amber-400" },
               { label: "Presentations Built", value: "1", color: "text-purple-400" },
             ].map((s, i) => (
               <div key={i} className="flex items-center justify-between py-1.5">

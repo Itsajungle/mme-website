@@ -1,3 +1,6 @@
+import { onDemoLocale, swapInPlace } from "@/lib/demo-locale";
+import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
+
 // Sales Rep Portal — Type Definitions
 
 // ── Voice Roster ─────────────────────────────────────────────
@@ -188,3 +191,12 @@ export const PIPELINE_LABELS: Record<PipelineStep, string> = {
   complete: "Complete",
   error: "Error",
 };
+
+
+// ── Market swap (browser only; API routes pick the roster from the station) ──
+const IE_VOICE_ROSTER = [...VOICE_ROSTER];
+const IE_TONE_VOICE_MAP = { ...TONE_VOICE_MAP };
+onDemoLocale((locale) => {
+  swapInPlace(VOICE_ROSTER, locale === "uk" ? (UK_VOICE_ROSTER as VoiceOption[]) : IE_VOICE_ROSTER);
+  swapInPlace(TONE_VOICE_MAP, locale === "uk" ? { ...UK_TONE_VOICE_MAP } : { ...IE_TONE_VOICE_MAP });
+});

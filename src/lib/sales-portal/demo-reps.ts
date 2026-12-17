@@ -1,3 +1,6 @@
+import { onDemoLocale, swapInPlace } from "@/lib/demo-locale";
+import { UK_DEMO_REPS } from "@/lib/sales-portal/demo-data-uk";
+
 export interface DemoRep {
   id: string;
   name: string;
@@ -87,3 +90,9 @@ export const DEMO_REPS: DemoRep[] = [
     stats: { adsGenerated: 35, avgScore: 77, topAdvertiser: "3Arena Events", conversionRate: 26 },
   },
 ];
+
+
+const IE_DEMO_REPS = [...DEMO_REPS];
+onDemoLocale((locale) => {
+  swapInPlace(DEMO_REPS, locale === "uk" ? UK_DEMO_REPS : IE_DEMO_REPS);
+});

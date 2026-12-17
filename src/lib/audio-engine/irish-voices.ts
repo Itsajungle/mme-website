@@ -1,3 +1,6 @@
+import { onDemoLocale, swapInPlace } from "@/lib/demo-locale";
+import { UK_VOICES } from "@/lib/audio-engine/uk-voices";
+
 // Curated Irish voice roster for Sunshine / MME Radio.
 // `style` drives the tags shown in the picker; nothing here names the underlying engine.
 
@@ -35,3 +38,10 @@ export const IRISH_VOICES: RosterVoice[] = [
   { id: "9TYDukkUVpJPDSIuv3ir", name: "Darren", gender: "male", style: "Calm, deep, cinematic", tags: ["deep", "cinematic"] },
   { id: "B5jEZPqk2OJ2vkPw3wBM", name: "Cillian", gender: "male", style: "Low, calm, authentic", tags: ["calm", "deep"] },
 ];
+
+
+// The roster follows the signed-in station's market: Irish by default, British for UK stations.
+const IE_VOICES = [...IRISH_VOICES];
+onDemoLocale((locale) => {
+  swapInPlace(IRISH_VOICES, locale === "uk" ? UK_VOICES : IE_VOICES);
+});

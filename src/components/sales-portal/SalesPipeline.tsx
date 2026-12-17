@@ -9,6 +9,7 @@ import {
   type Temperature,
 } from "@/lib/sales-portal/demo-data";
 
+import { CUR } from "@/lib/demo-locale";
 const TEMP_STYLES: Record<Temperature, { bg: string; text: string; border: string }> = {
   hot: { bg: "bg-red-500/20", text: "text-red-400", border: "border-red-500/40" },
   warm: { bg: "bg-amber-500/20", text: "text-amber-400", border: "border-amber-500/40" },
@@ -24,7 +25,7 @@ function getRepInitials(repId: string): { initials: string; color: string } {
 }
 
 function formatValue(v: number): string {
-  return v >= 1000 ? `€${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}K` : `€${v}`;
+  return v >= 1000 ? `${CUR()}${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}K` : `${CUR()}${v}`;
 }
 
 interface SalesPipelineProps {
@@ -45,7 +46,7 @@ export function SalesPipeline({ filterRepId }: SalesPipelineProps = {}) {
         <div>
           <h2 className="font-heading text-xl font-bold text-text">Sales Pipeline</h2>
           <p className="text-sm text-text-muted mt-0.5">
-            {filteredClients.length} leads · €{(filteredClients.reduce((s, c) => s + c.annualValue, 0) / 1000).toFixed(0)}K total pipeline
+            {filteredClients.length} leads · {CUR()}{(filteredClients.reduce((s, c) => s + c.annualValue, 0) / 1000).toFixed(0)}K total pipeline
           </p>
         </div>
         <div className="flex items-center gap-3 text-[10px] font-medium">

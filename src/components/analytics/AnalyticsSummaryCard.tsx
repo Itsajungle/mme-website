@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { CUR } from "@/lib/demo-locale";
 import { motion, useInView } from "framer-motion";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -19,7 +20,7 @@ function formatValue(value: number, format: AnalyticsSummaryCardProps["format"])
     case "percent":
       return `${value.toFixed(1)}%`;
     case "currency":
-      return `€${value.toLocaleString()}`;
+      return `${CUR()}${value.toLocaleString()}`;
     case "decimal":
       return value.toFixed(2);
     case "minutes":

@@ -44,6 +44,7 @@ import { PIPELINE_LABELS } from "@/lib/sales-portal/types";
 import { DEMO_REPS } from "@/lib/sales-portal/demo-reps";
 import { SALES_REPS } from "@/lib/sales-portal/demo-data";
 
+import { getDemoLocale } from "@/lib/demo-locale";
 type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
@@ -133,7 +134,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Activity feed (seeded with demo data)
-  const [activities, setActivities] = useState<DemoAdActivity[]>(SEEDED_ACTIVITIES);
+  const [activities, setActivities] = useState<DemoAdActivity[]>(() => seededActivities());
 
   // Filter activities for the selected rep
   const repActivities = activities.filter((a) => a.repId === selectedRepId);
@@ -641,4 +642,17 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       )}
     </div>
   );
+}
+
+
+const UK_SEED_NAMES: Record<string, { advertiserName: string; businessType: string }> = {
+  "seed-1": { advertiserName: "Fennick & Lowe Motor Group", businessType: "Automotive" },
+  "seed-2": { advertiserName: "Larkspur Holiday Parks", businessType: "Tourism" },
+  "seed-3": { advertiserName: "Tidewell Sofas", businessType: "Retail" },
+};
+
+/** Seeded activity for the signed-in station's market. */
+function seededActivities(): DemoAdActivity[] {
+  if (getDemoLocale() !== "uk") return SEEDED_ACTIVITIES;
+  return SEEDED_ACTIVITIES.map((a) => ({ ...a, ...(UK_SEED_NAMES[a.id] ?? {}) })) as DemoAdActivity[];
 }

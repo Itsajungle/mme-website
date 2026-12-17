@@ -10,6 +10,7 @@ import {
   type PipelineStageId,
 } from "@/lib/sales-portal/demo-data";
 
+import { CUR } from "@/lib/demo-locale";
 const TEMP_COLORS: Record<string, string> = {
   hot: "#ff1744",
   warm: "#ff9100",
@@ -52,7 +53,7 @@ function DealCard({ client }: { client: MockClient }) {
       </p>
       <div className="flex items-center gap-2 mt-0.5">
         <span className="text-[10px] font-mono font-bold text-white/90">
-          €{client.annualValue.toLocaleString()}
+          {CUR()}{client.annualValue.toLocaleString()}
         </span>
         {client.daysInStage > 0 && (
           <span className="text-[9px] text-white/50">{client.daysInStage}d</span>
@@ -115,11 +116,11 @@ export function RepPitchView({ filterRepId }: RepPitchViewProps) {
           <div className="flex items-center gap-1.5 justify-end">
             <TrendingUp size={14} className="text-[#00FF96]" />
             <span className="text-xl font-mono font-bold text-[#00FF96]">
-              €{(totalPipeline / 1000).toFixed(0)}K
+              {CUR()}{(totalPipeline / 1000).toFixed(0)}K
             </span>
           </div>
           <p className="text-[10px] text-text-muted mt-0.5">
-            {repClients.length} deals · €{(closedValue / 1000).toFixed(0)}K closed
+            {repClients.length} deals · {CUR()}{(closedValue / 1000).toFixed(0)}K closed
           </p>
         </div>
       </div>

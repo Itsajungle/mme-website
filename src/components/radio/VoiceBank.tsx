@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAudioEngine } from "@/lib/audio-engine/engine-provider";
 import type { VoiceProfile, VoiceSettings } from "@/lib/audio-engine/types";
 
+import { getDemoLocale } from "@/lib/demo-locale";
 // Irish sample phrases
 const IRISH_SAMPLE_PHRASES = [
   "Good morning Meath! Pop into the showroom today.",
@@ -99,7 +100,7 @@ export function VoiceBank({
       setPlayingId(voice.id);
       setError(null);
       try {
-        const isIrish = voice.tags.includes("irish");
+        const isIrish = voice.tags.includes("irish") && getDemoLocale() !== "uk";
         const phrases = isIrish ? IRISH_SAMPLE_PHRASES : GENERAL_SAMPLE_PHRASES;
         const phrase = phrases[Math.floor(Math.random() * phrases.length)];
 
@@ -156,8 +157,8 @@ export function VoiceBank({
   );
 
   // Split into Irish recommended and others
-  const irishVoices = filteredVoices.filter((v) => v.tags.includes("irish"));
-  const otherVoices = filteredVoices.filter((v) => !v.tags.includes("irish"));
+  const irishVoices = filteredVoices.filter((v) => isRecommendedVoice(v));
+  const otherVoices = filteredVoices.filter((v) => !isRecommendedVoice(v));
 
   return (
     <div className="space-y-4">
@@ -229,7 +230,7 @@ export function VoiceBank({
               <div className="mb-3 flex items-center gap-2">
                 <Star size={14} className="text-accent" />
                 <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                  Recommended for Sunshine 106.8
+                  {getDemoLocale() === "uk" ? "Recommended British voices" : "Recommended for Sunshine 106.8"}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -589,4 +590,13 @@ function CloneVoiceModal({
       </motion.div>
     </motion.div>
   );
+}
+
+
+/** Voices to put first: Irish for Irish stations, British for UK stations. */
+function isRecommendedVoice(v: { tags: string[]; accent?: string }): boolean {
+  if (getDemoLocale() === "uk") {
+    return v.tags.includes("british") || /british|english/i.test(v.accent ?? "");
+  }
+  return v.tags.includes("irish");
 }

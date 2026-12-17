@@ -1,3 +1,6 @@
+import { onDemoLocale, swapInPlace } from "@/lib/demo-locale";
+import { UK_MOCK_CLIENTS, UK_SALES_REPS, UK_CALENDAR_EVENTS } from "@/lib/sales-portal/demo-data-uk";
+
 // ── Mock data for Sales Portal demo ────────────────────────────
 
 export type Temperature = "hot" | "warm" | "cool" | "landed";
@@ -496,3 +499,16 @@ export const CALENDAR_EVENTS: CalendarEvent[] = [
 export function getRepCalendarColor(repId: string): string {
   return SALES_REPS.find((r) => r.id === repId)?.calendarColor ?? "#64748B";
 }
+
+
+// ── Market swap ──────────────────────────────────────────────
+// The arrays above hold the Irish demo. When a UK client signs in, their contents
+// are swapped in place for the UK set, and back again on sign-out.
+const IE_MOCK_CLIENTS = [...MOCK_CLIENTS];
+const IE_SALES_REPS = [...SALES_REPS];
+const IE_CALENDAR_EVENTS = [...CALENDAR_EVENTS];
+onDemoLocale((locale) => {
+  swapInPlace(MOCK_CLIENTS, locale === "uk" ? UK_MOCK_CLIENTS : IE_MOCK_CLIENTS);
+  swapInPlace(SALES_REPS, locale === "uk" ? UK_SALES_REPS : IE_SALES_REPS);
+  swapInPlace(CALENDAR_EVENTS, locale === "uk" ? UK_CALENDAR_EVENTS : IE_CALENDAR_EVENTS);
+});

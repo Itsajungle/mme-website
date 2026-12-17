@@ -37,7 +37,8 @@ const TONES = [
 ] as const;
 
 // Irish voice roster — shared with the studio
-const VOICE_ROSTER = IRISH_VOICES.map((v) => ({ id: v.id, name: v.name, description: v.style, gender: v.gender }));
+// Read at render time: the roster follows the station's market.
+const getVoiceRoster = () => IRISH_VOICES.map((v) => ({ id: v.id, name: v.name, description: v.style, gender: v.gender }));
 
 type Tone = typeof TONES[number]["key"];
 
@@ -61,6 +62,7 @@ interface RadioAdGeneratorProps {
 }
 
 export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGeneratorProps) {
+  const VOICE_ROSTER = getVoiceRoster();
   const engine = useAudioEngine();
 
   // Step wizard state

@@ -6,6 +6,7 @@ import { Loader2, Play, Pause, ChevronDown, Mic, Volume2, X } from "lucide-react
 import { cn } from "@/lib/utils";
 import { VOICE_ROSTER, TONE_VOICE_MAP } from "@/lib/sales-portal/types";
 
+import { getDemoLocale } from "@/lib/demo-locale";
 interface ScriptEditorProps {
   script: string;
   voiceId: string;
@@ -93,7 +94,7 @@ export function ScriptEditor({ script, voiceId, tone, onSubmit, onCancel, loadin
               <span className="flex items-center gap-2">
                 <Volume2 size={14} className="text-accent" />
                 {selectedVoice.name}
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent">Irish</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent">{getDemoLocale() === "uk" ? "British" : "Irish"}</span>
               </span>
               <ChevronDown size={14} className={cn("transition-transform", showVoiceDropdown && "rotate-180")} />
             </button>

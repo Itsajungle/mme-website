@@ -18,11 +18,13 @@ LYRICS RULES
 - Length must fit the requested duration: ~15s = 4 lines; ~30s = 8–12 lines; ~60s = 16–20 lines.
 - Never invent prices, discounts, awards, opening hours or factual claims that are not in the brief.
   Light-hearted puffery ("the finest around") is fine; specific claims are not.
-- Irish/British English spelling and idiom.
+- At 30 seconds or longer the hook line must be heard at least twice, so it has room to stick.
+- Irish/British English spelling and idiom, matching where the advertiser is.
 
 STYLE RULES
 - Describe the SOUND only: genre, era, tempo/feel (e.g. "6/8 jig"), instruments, vocal arrangement, energy, production.
 - Never name real artists, bands, songs or record labels. No brand names of software.
+- Never state a length or duration in the style. Length is handled separately, and naming one makes the music rush.
 - 25–60 words, comma-separated descriptors.
 
 Return ONLY valid JSON:

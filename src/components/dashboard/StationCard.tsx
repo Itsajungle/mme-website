@@ -39,6 +39,7 @@ export function StationCard({ station }: { station: Station }) {
             className={cn(
               "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
               station.status === "pilot-active" && "bg-accent/10 text-accent",
+              station.status === "demo-ready" && "bg-accent/10 text-accent",
               station.status === "onboarding" && "bg-amber-400/10 text-amber-400",
               station.status === "coming-soon" && "bg-white/5 text-text-muted"
             )}

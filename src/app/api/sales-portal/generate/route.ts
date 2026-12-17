@@ -1,5 +1,7 @@
 import { evaluateConcept } from "@/lib/kova";
-import { generateScript } from "@/lib/audio-engine/script-generator";
+import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/audio-engine/script-generator";
+import { localeForStation } from "@/lib/demo-locale";
+import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
 import type { GenerateRequest, GenerateResponse } from "@/lib/sales-portal/types";
 import { VOICE_ROSTER, TONE_VOICE_MAP } from "@/lib/sales-portal/types";
 
@@ -9,10 +11,12 @@ function generateId(): string {
   return `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function selectVoice(tone: string): (typeof VOICE_ROSTER)[number] {
-  const preferred = TONE_VOICE_MAP[tone] ?? TONE_VOICE_MAP.friendly;
+function selectVoice(tone: string, uk: boolean): (typeof VOICE_ROSTER)[number] {
+  const roster = uk ? UK_VOICE_ROSTER : VOICE_ROSTER;
+  const toneMap = uk ? UK_TONE_VOICE_MAP : TONE_VOICE_MAP;
+  const preferred = toneMap[tone] ?? toneMap.friendly;
   const name = preferred[Math.floor(Math.random() * preferred.length)];
-  return VOICE_ROSTER.find((v) => v.name === name) ?? VOICE_ROSTER[0];
+  return (roster.find((v) => v.name === name) ?? roster[0]) as (typeof VOICE_ROSTER)[number];
 }
 
 function selectMusicGenre(tone: string, businessType: string): string {
@@ -127,11 +131,11 @@ export async function POST(request: Request) {
 
     // Step 3: Generate Script
     const scriptDuration = body.duration <= 15 ? 15 : body.duration <= 30 ? 30 : 60;
-    const generated = generateScript({
+    const templateScript = () => generateScript({
       brand: {
         name: body.advertiserName,
         locations: [{ name: body.advertiserName, address: "your local branch" }],
-        logoLine: `${body.advertiserName} — always here for you.`,
+        logoLine: body.advertiserName,
         sector: body.businessType.toLowerCase(),
       },
       promotion: body.keyMessage,
@@ -140,8 +144,57 @@ export async function POST(request: Request) {
       tone: body.tone,
     });
 
+    // The book-driven writer is the first choice. The template is the safety net.
+    const uk = localeForStation(body.stationId) === "uk";
+    let generated: GeneratedScript = templateScript();
+    try {
+      const aiRes = await fetch(new URL("/api/radio/generate-script", request.url), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          promotion: body.keyMessage,
+          duration: scriptDuration,
+          tone: body.tone,
+          triggerType: "general",
+          brandName: body.advertiserName,
+          businessType: body.businessType,
+          locations: [],
+          logoLine: body.advertiserName,
+          market: uk ? "uk" : "ie",
+        }),
+      });
+      if (aiRes.ok) {
+        const ai = await aiRes.json();
+        if (Array.isArray(ai.segments) && ai.segments.some((seg: { type: string }) => seg.type === "voice")) {
+          const segments: ScriptSegment[] = ai.segments.map(
+            (seg: { type: string; text?: string; direction?: string }) => {
+              if (seg.type === "voice") {
+                const text = String(seg.text ?? "");
+                return { type: "voice" as const, text, duration: text.split(/\s+/).filter(Boolean).length / 2.5 };
+              }
+              const direction = String(seg.direction ?? "");
+              return { type: seg.type === "sfx" ? ("sfx" as const) : ("music" as const), text: "", duration: 2, direction };
+            }
+          );
+          const fullText = segments
+            .map((seg) => (seg.type === "voice" ? `VOICE:\n"${seg.text}"` : seg.direction ?? ""))
+            .filter(Boolean)
+            .join("\n\n");
+          generated = {
+            ...generated,
+            segments,
+            fullText,
+            wordCount: Number(ai.wordCount) || generated.wordCount,
+            estimatedDuration: Number(ai.estimatedDuration) || generated.estimatedDuration,
+          };
+        }
+      }
+    } catch (aiErr) {
+      console.error("[sales-portal] Writer unavailable, using template script:", aiErr);
+    }
+
     // Step 4: Select voice based on tone
-    const voice = selectVoice(body.tone);
+    const voice = selectVoice(body.tone, uk);
     const musicStyle = selectMusicGenre(body.tone, body.businessType);
     const sfxSpots = selectSfxSpots(body.businessType);
 

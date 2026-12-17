@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { SALES_REPS, MOCK_CLIENTS } from "@/lib/sales-portal/demo-data";
 import { Phone, Monitor, Trophy, TrendingUp } from "lucide-react";
 
+import { CUR } from "@/lib/demo-locale";
 export function RepProfileCards() {
 
   return (
@@ -11,7 +12,7 @@ export function RepProfileCards() {
       <div>
         <h2 className="font-heading text-xl font-bold text-text">Sales Team</h2>
         <p className="text-sm text-text-muted mt-0.5">
-          {SALES_REPS.length} reps · €{(SALES_REPS.reduce((s, r) => s + r.stats.pipelineTotal, 0) / 1000).toFixed(0)}K combined pipeline
+          {SALES_REPS.length} reps · {CUR()}{(SALES_REPS.reduce((s, r) => s + r.stats.pipelineTotal, 0) / 1000).toFixed(0)}K combined pipeline
         </p>
       </div>
 
@@ -35,7 +36,7 @@ export function RepProfileCards() {
                   <p className="text-[10px] text-text-muted">{rep.sectorFocus}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-lg font-mono font-bold text-accent">€{(rep.stats.pipelineTotal / 1000).toFixed(0)}K</p>
+                  <p className="text-lg font-mono font-bold text-accent">{CUR()}{(rep.stats.pipelineTotal / 1000).toFixed(0)}K</p>
                   <p className="text-[10px] text-text-muted">{rep.stats.activeLeads} active leads</p>
                 </div>
               </div>
@@ -94,10 +95,10 @@ export function RepProfileCards() {
                 </div>
                 <div className="flex items-center justify-between mt-1">
                   <span className="text-[9px] text-text-muted">
-                    €{(rep.stats.achieved / 1000).toFixed(1)}K achieved
+                    {CUR()}{(rep.stats.achieved / 1000).toFixed(1)}K achieved
                   </span>
                   <span className="text-[9px] text-text-muted">
-                    €{(rep.stats.target / 1000).toFixed(0)}K target
+                    {CUR()}{(rep.stats.target / 1000).toFixed(0)}K target
                   </span>
                 </div>
               </div>
