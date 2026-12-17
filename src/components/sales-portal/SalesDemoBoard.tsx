@@ -156,9 +156,9 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
     if (!target || !target.id) return;
     try {
       await saveSpecAd({ prospectId: target.id, repId: selectedRepId, ...ad });
-      setFiledMsg(`Filed on ${target.name}'s record.`);
+      setFiledMsg(`Filed on the record for ${target.name}.`);
     } catch (e) {
-      setFiledMsg(`The ad was made but could not be filed on ${target.name}'s record. ${e instanceof Error ? e.message : ""}`);
+      setFiledMsg(`The ad was made but could not be filed on the record for ${target.name}. ${e instanceof Error ? e.message : ""}`);
     }
   }, [saveSpecAd, selectedRepId]);
 
