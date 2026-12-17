@@ -209,7 +209,9 @@ export function buildRenderArgs(req: RenderRequest, files: string[], outPath: st
     duckers.forEach((d, k) => {
       // ratio from depth: 0.7 depth ~ ratio 8 with low threshold
       const ratio = Math.max(2, Math.min(20, Math.round(2 + d.depth * 12)));
-      filters.push(`[${d.label}][vkey${k}]sidechaincompress=threshold=0.02:ratio=${ratio}:attack=40:release=450:makeup=1[d${k}]`);
+      // stronger ducks also start earlier, so quieter speech still pushes the music down
+      const threshold = d.depth >= 1.5 ? 0.006 : d.depth >= 1.1 ? 0.012 : 0.02;
+      filters.push(`[${d.label}][vkey${k}]sidechaincompress=threshold=${threshold}:ratio=${ratio}:attack=40:release=450:makeup=1[d${k}]`);
       finalLabels.push(`[d${k}]`);
     });
     trackOut.filter((t) => !t.duck && t.role !== "voice").forEach((t) => finalLabels.push(`[${t.label}]`));

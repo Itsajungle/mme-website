@@ -22,6 +22,7 @@ export interface StudioTrack {
   muted: boolean;
   solo: boolean;
   duck: boolean;     // duck under voice (music-type tracks)
+  duckDb?: number;   // how far it drops under the voice, in dB (default 10)
 }
 
 export interface StudioClip {
@@ -74,4 +75,17 @@ export function fmtTime(s: number) {
   const m = Math.floor(s / 60);
   const sec = s - m * 60;
   return `${m}:${sec.toFixed(1).padStart(4, "0")}`;
+}
+
+export const DUCK_LEVELS: { db: number; label: string; hint: string }[] = [
+  { db: 6, label: "Light", hint: "Music stays present under the voice" },
+  { db: 10, label: "Normal", hint: "The usual radio duck" },
+  { db: 16, label: "Strong", hint: "Music drops well back" },
+  { db: 24, label: "Very strong", hint: "Music almost disappears under the voice" },
+];
+
+/** Depth value the export mixer expects for a given duck in dB. */
+export function duckDepthFor(db: number | undefined): number {
+  const d = db ?? 10;
+  return d <= 6 ? 0.35 : d <= 10 ? 0.7 : d <= 16 ? 1.1 : 1.5;
 }

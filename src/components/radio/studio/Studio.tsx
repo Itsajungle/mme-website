@@ -12,7 +12,7 @@ import { Waveform } from "./Waveform";
 import { loadBuffer, play, getCtx, type Playback } from "./audio";
 import { onStudioIncoming, type IncomingClip } from "./bus";
 import {
-  FX_OPTIONS, ROLE_STYLE, defaultTracks, fmtTime, fromDb, toDb, uid,
+  DUCK_LEVELS, FX_OPTIONS, ROLE_STYLE, defaultTracks, duckDepthFor, fmtTime, fromDb, toDb, uid,
   type StudioClip, type StudioState, type StudioTrack,
 } from "./types";
 
@@ -283,7 +283,7 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
           loudness,
           formats: ["mp3", "wav"],
           totalDuration: Math.max(s.length, ...s.clips.map((c) => c.start + c.duration)),
-          tracks: s.tracks.map((t) => ({ id: t.id, gain: t.gain, muted: t.muted || (anySolo && !t.solo), duckUnderVoice: t.duck, duckDepth: 0.7 })),
+          tracks: s.tracks.map((t) => ({ id: t.id, gain: t.gain, muted: t.muted || (anySolo && !t.solo), duckUnderVoice: t.duck, duckDepth: duckDepthFor(t.duckDb) })),
           clips: s.clips.map((c) => ({
             audioUrl: c.url, track: c.trackId, role: roleOf(c.trackId), start: c.start, offset: c.offset,
             duration: c.duration, gain: c.gain, fadeIn: c.fadeIn, fadeOut: c.fadeOut, fx: c.fx,
@@ -409,9 +409,23 @@ export function Studio({ title = "Studio", defaultLength = 30, adName = "radio-a
                       title={`${toDb(t.gain).toFixed(1)} dB`}
                     />
                     {(t.role === "bed" || t.role === "jingle") && (
-                      <button onClick={() => updateTrack(t.id, { duck: !t.duck })} className={cn("rounded px-1 text-[9px] font-bold", t.duck ? "bg-blue-500/20 text-blue-300" : "text-text-muted hover:text-text")} title="Duck under voice">
-                        DUCK
-                      </button>
+                      <span className="flex shrink-0 items-center gap-0.5">
+                        <button onClick={() => updateTrack(t.id, { duck: !t.duck })} className={cn("rounded px-1 text-[9px] font-bold", t.duck ? "bg-blue-500/20 text-blue-300" : "text-text-muted hover:text-text")} title="Duck under voice">
+                          DUCK
+                        </button>
+                        {t.duck && (
+                          <select
+                            value={t.duckDb ?? 10}
+                            onChange={(e) => updateTrack(t.id, { duckDb: Number(e.target.value) })}
+                            title="How far this track drops when a voice is speaking"
+                            className="h-4 rounded border border-blue-400/40 bg-bg-deep px-0.5 text-[9px] text-blue-300 focus:outline-none"
+                          >
+                            {DUCK_LEVELS.map((l) => (
+                              <option key={l.db} value={l.db} title={l.hint}>{l.label}</option>
+                            ))}
+                          </select>
+                        )}
+                      </span>
                     )}
                   </div>
                 </div>

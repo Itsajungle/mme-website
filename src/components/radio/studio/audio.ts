@@ -168,7 +168,7 @@ export async function play(
     trackNodes.set(t.id, g);
     if (t.duck && audible(t)) {
       // Automate ducking around voice windows (preview only — the export uses a proper sidechain)
-      const depth = 0.3;
+      const depth = Math.pow(10, -(t.duckDb ?? 10) / 20);
       for (const [s, e] of voiceWindows) {
         if (e < from) continue;
         const a = t0 + Math.max(0, s - from);

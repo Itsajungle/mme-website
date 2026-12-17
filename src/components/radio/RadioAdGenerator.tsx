@@ -25,7 +25,7 @@ import { VoicePicker } from "./VoicePicker";
 import { DEFAULT_DELIVERY, applyDelivery, type Delivery } from "./Delivery";
 
 const TRIGGER_TYPES = [
-  "Weather", "Sport", "News", "Culture", "Traffic", "Seasonal", "Industry", "Breaking",
+  "Weather", "Sport", "News", "Culture", "Traffic", "Seasonal", "Industry", "Breaking", "Other",
 ];
 
 const DURATIONS = ["15s", "30s", "60s"];
@@ -73,6 +73,9 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
   const [promotion, setPromotion] = useState("");
   const [triggerType, setTriggerType] = useState("");
   const [triggerOpen, setTriggerOpen] = useState(false);
+  const [triggerOther, setTriggerOther] = useState("");
+  // What the writer is told: the chosen type, or the client's own words when they pick "Other".
+  const effectiveTrigger = triggerType === "Other" ? triggerOther.trim() || "Other" : triggerType;
   const [duration, setDuration] = useState("30s");
   const [tone, setTone] = useState<Tone>("friendly");
 
@@ -198,7 +201,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
         voiceDescription: brand.audioBrandKit.voiceDescription,
       },
       promotion,
-      triggerType,
+      triggerType: effectiveTrigger,
       duration: durationSeconds,
       tone,
     };
@@ -219,7 +222,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
       setScriptApproved(true);
       handleGenerateAudio(result.fullText);
     }
-  }, [brand, promotion, triggerType, durationSeconds, tone, mode]);
+  }, [brand, promotion, triggerType, effectiveTrigger, durationSeconds, tone, mode]);
 
   // Generate audio
   const handleGenerateAudio = useCallback(
@@ -681,7 +684,7 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
               className="flex w-full items-center justify-between rounded-lg border border-border bg-bg-input px-4 py-3 text-sm text-text hover:border-border-hover transition-colors"
             >
               <span className={triggerType ? "text-text" : "text-text-muted"}>
-                {triggerType || "Select a trigger type..."}
+                {triggerType === "Other" ? (triggerOther.trim() ? `Other: ${triggerOther.trim()}` : "Other") : triggerType || "Select a trigger type..."}
               </span>
               <ChevronDown
                 size={16}
@@ -712,13 +715,26 @@ export function RadioAdGenerator({ brand, mode, onAudioGenerated }: RadioAdGener
                           : "text-text-secondary hover:bg-bg-card-hover hover:text-text"
                       )}
                     >
-                      {t}
+                      {t === "Other" ? "Other (describe your own)" : t}
                     </button>
                   ))}
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
+          {triggerType === "Other" && (
+            <div className="mt-3">
+              <input
+                autoFocus
+                value={triggerOther}
+                onChange={(e) => setTriggerOther(e.target.value)}
+                maxLength={160}
+                placeholder="What is the trigger? e.g. Leeds Christmas market opens Friday, new store opening, school results day"
+                className="w-full rounded-lg border border-border bg-bg-input px-4 py-3 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-text-muted">The writer uses this as the way in to the ad.</p>
+            </div>
+          )}
         </motion.div>
       )}
 
