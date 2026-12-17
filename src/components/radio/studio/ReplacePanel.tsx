@@ -4,8 +4,8 @@
 // The clip keeps its place, track, level, fades and effect. Opened from the Replace button
 // or by Option-clicking (Alt-clicking) a clip.
 
-import { useState } from "react";
-import { Check, Loader2, Play, RefreshCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Loader2, Play, RefreshCw, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IRISH_VOICES } from "@/lib/audio-engine/irish-voices";
 import type { StudioClip, TrackRole } from "./types";
@@ -76,7 +76,40 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
   const [current, setCurrent] = useState<Take | null>(null);
   const [err, setErr] = useState("");
 
-  const voices = IRISH_VOICES.filter((v) => gender === "all" || v.gender === gender);
+  const [scope, setScope] = useState<"recommended" | "all">("recommended");
+  const [query, setQuery] = useState("");
+  const [library, setLibrary] = useState<{ id: string; name: string; style: string; gender: string; featured?: boolean }[] | null>(null);
+  const [libraryErr, setLibraryErr] = useState("");
+
+  // Load the whole voice library the first time "All voices" is opened.
+  useEffect(() => {
+    if (scope !== "all" || library) return;
+    let cancelled = false;
+    fetch("/api/audio/voices")
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        setLibrary(
+          (d.voices ?? []).map((v: { id: string; name: string; description?: string; gender?: string; accent?: string }) => ({
+            id: v.id,
+            name: v.name,
+            style: [v.accent, v.description].filter(Boolean).join(" · "),
+            gender: (v.gender ?? "").toLowerCase(),
+          }))
+        );
+      })
+      .catch(() => !cancelled && setLibraryErr("Couldn't load the full voice library. Try again in a moment."));
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, library]);
+
+  const source: { id: string; name: string; style: string; gender: string; featured?: boolean }[] =
+    scope === "recommended" ? IRISH_VOICES : library ?? [];
+  const q = query.trim().toLowerCase();
+  const voices = source.filter(
+    (v) => (gender === "all" || v.gender === gender) && (!q || `${v.name} ${v.style}`.toLowerCase().includes(q))
+  );
 
   async function audition(voiceId: string, voiceName: string) {
     if (!text.trim()) {
@@ -152,7 +185,21 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
       </div>
 
       <div>
-        <div className="mb-2 flex gap-1">
+        <div className="mb-2 flex rounded-lg border border-border p-0.5">
+          {([
+            ["recommended", "Recommended"],
+            ["all", "All voices"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setScope(key)}
+              className={cn("flex-1 rounded-md px-2 py-1 text-xs font-medium", scope === key ? "bg-accent text-bg" : "text-text-muted hover:text-text")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mb-2 flex items-center gap-1">
           {(["all", "female", "male"] as const).map((g) => (
             <button
               key={g}
@@ -162,7 +209,20 @@ function VoiceReplace({ clip, onReplace }: { clip: StudioClip; onReplace: (r: Re
               {g}
             </button>
           ))}
+          <label className="ml-auto flex items-center gap-1 rounded-md border border-border bg-bg-deep px-1.5 py-0.5">
+            <Search size={11} className="text-text-muted" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="northern, warm…"
+              className="w-24 bg-transparent text-[11px] text-text placeholder:text-text-muted focus:outline-none"
+            />
+          </label>
         </div>
+        {scope === "all" && !library && !libraryErr && (
+          <p className="mb-2 flex items-center gap-2 text-xs text-text-muted"><Loader2 size={12} className="animate-spin" /> Loading the voice library…</p>
+        )}
+        {scope === "all" && libraryErr && <p className="mb-2 text-xs text-red-400">{libraryErr}</p>}
         <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
           {voices.map((v) => {
             const heard = takes.some((t) => t.voiceId === v.id);
