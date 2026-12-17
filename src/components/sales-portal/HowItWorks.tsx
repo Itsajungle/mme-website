@@ -103,7 +103,7 @@ export function HowItWorks({ stationName, onGo }: { stationName: string; onGo: (
   const demoStation = demo?.stationName || "Saltgate Sound";
 
   const scriptLines = useMemo(
-    () => (ad?.script || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("[")).slice(0, 7),
+    () => (ad?.script || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("[")).slice(0, 8),
     [ad?.script]
   );
 
