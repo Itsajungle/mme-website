@@ -32,7 +32,7 @@ import { RepSelector } from "./RepSelector";
 import { SalesPipeline } from "./SalesPipeline";
 import { SalesCalendar } from "./SalesCalendar";
 import { RepProfileCards } from "./RepProfileCards";
-import { RepPitchView } from "./RepPitchView";
+import { RepPitchView, STAGE_ORDER } from "./RepPitchView";
 import { SalesAssistantDemo } from "./SalesAssistantDemo";
 import type {
   DemoAdBrief,
@@ -49,6 +49,7 @@ import { useProspects, blankProspect, type Prospect } from "@/lib/sales-portal/p
 import { ProspectPanel } from "./ProspectPanel";
 import { SalesFullStudio } from "./SalesFullStudio";
 import { StationProfileForm } from "./StationProfileForm";
+import { RevenueScoreboard } from "./RevenueScoreboard";
 type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio" | "profile";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
@@ -165,6 +166,14 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       setFiledMsg(`The ad was made but could not be filed on the record for ${target.name}. ${e instanceof Error ? e.message : ""}`);
     }
   }, [saveSpecAd, selectedRepId]);
+
+  // Move a lead one zone up or down the pitch.
+  const moveProspect = useCallback(async (p: Prospect, direction: 1 | -1) => {
+    const next = STAGE_ORDER[STAGE_ORDER.indexOf(p.pipelineStage) + direction];
+    if (!next) return;
+    const temperature = next === "closed" ? "landed" : p.temperature === "landed" ? "hot" : p.temperature;
+    await saveProspect({ ...p, pipelineStage: next, temperature });
+  }, [saveProspect]);
 
   // Filter activities for the selected rep
   const repActivities = activities.filter((a) => a.repId === selectedRepId);
@@ -356,6 +365,27 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
 
   // ── Render ──────────────────────────────────────────────
 
+  const prospectPanel = openProspect ? (
+            <ProspectPanel
+              key={openProspect.id || "new"}
+              prospect={openProspect}
+              ads={specAds.filter((a) => a.prospectId === openProspect.id)}
+              stationId={stationId}
+              stationName={stationName}
+              onSave={async (p) => { const saved = await saveProspect(p); setOpenProspect(saved); return saved; }}
+              onClose={() => setOpenProspect(null)}
+              onMakeSpecAd={(p) => {
+                setOpenProspect(p);
+                setSpecFor(p);
+                specForRef.current = p;
+                setFiledMsg("");
+                handleReset();
+                setBriefSeed((n) => n + 1);
+                setActiveTab("studio");
+              }}
+            />
+  ) : null;
+
   return (
     <div className="space-y-6">
       {/* Rep Filter + Tab Bar */}
@@ -402,26 +432,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       {activeTab === "pipeline" && (
         <div className="space-y-4">
           {prospectError && <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 text-xs text-red-400">{prospectError}</p>}
-          {openProspect && (
-            <ProspectPanel
-              key={openProspect.id || "new"}
-              prospect={openProspect}
-              ads={specAds.filter((a) => a.prospectId === openProspect.id)}
-              stationId={stationId}
-              stationName={stationName}
-              onSave={async (p) => { const saved = await saveProspect(p); setOpenProspect(saved); return saved; }}
-              onClose={() => setOpenProspect(null)}
-              onMakeSpecAd={(p) => {
-                setOpenProspect(p);
-                setSpecFor(p);
-                specForRef.current = p;
-                setFiledMsg("");
-                handleReset();
-                setBriefSeed((n) => n + 1);
-                setActiveTab("studio");
-              }}
-            />
-          )}
+          {prospectPanel}
           <SalesPipeline
             filterRepId={filterRepId}
             prospects={prospects}
@@ -442,7 +453,21 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       {activeTab === "team" && <RepProfileCards />}
 
       {/* Pitch tab */}
-      {activeTab === "pitch" && <RepPitchView filterRepId={filterRepId} />}
+      {activeTab === "pitch" && (
+        <div className="space-y-4">
+          {prospectError && <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 text-xs text-red-400">{prospectError}</p>}
+          {prospectPanel}
+          <RepPitchView
+            filterRepId={filterRepId}
+            prospects={prospects}
+            adCounts={adCounts}
+            onMove={moveProspect}
+            onOpen={(p) => { setOpenProspect(p); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            onAdd={() => { setOpenProspect(blankProspect(filterRepId || SALES_REPS[0]?.id || "")); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+          />
+          <RevenueScoreboard stationId={stationId} filterRepId={filterRepId} />
+        </div>
+      )}
 
       {/* Sales Assistant tab */}
       {activeTab === "assistant" && <SalesAssistantDemo stationName={stationName} />}

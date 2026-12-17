@@ -45,7 +45,7 @@ interface Row {
   id: string; name: string; sector: string | null; pipeline_stage: string; temperature: string;
   assigned_rep: string | null; annual_value: number | string | null; contact_name: string | null; contact_role: string | null;
   contact_email: string | null; contact_phone: string | null; website: string | null; location: string | null;
-  offer: string | null; notes: string | null; next_action: string | null; created_at: string;
+  offer: string | null; notes: string | null; next_action: string | null; created_at: string; updated_at?: string;
 }
 
 interface AdRow {
@@ -70,7 +70,7 @@ function fromRow(r: Row, base?: Prospect): Prospect {
     assignedRep: r.assigned_rep || base?.assignedRep || "",
     annualValue: Number(r.annual_value) || base?.annualValue || 0,
     nextAction: r.next_action || base?.nextAction || "",
-    daysInStage: base ? base.daysInStage : days,
+    daysInStage: base && r.pipeline_stage === base.pipelineStage ? base.daysInStage : base ? Math.max(0, Math.floor((Date.now() - new Date(r.updated_at || r.created_at).getTime()) / 86400000)) : days,
     contactName: r.contact_name || "",
     contactRole: r.contact_role || "",
     contactEmail: r.contact_email || "",
