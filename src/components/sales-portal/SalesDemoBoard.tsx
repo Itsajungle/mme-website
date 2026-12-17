@@ -50,9 +50,11 @@ import { ProspectPanel } from "./ProspectPanel";
 import { SalesFullStudio } from "./SalesFullStudio";
 import { StationProfileForm } from "./StationProfileForm";
 import { RevenueScoreboard } from "./RevenueScoreboard";
-type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio" | "profile";
+import { HowItWorks } from "./HowItWorks";
+type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio" | "profile" | "how";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
+  { id: "how", label: "How it works", icon: Sparkles },
   { id: "pipeline", label: "Pipeline", icon: Kanban },
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "team", label: "Team", icon: Users },
@@ -442,6 +444,9 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
           />
         </div>
       )}
+
+      {/* How it works: the whole journey, played through */}
+      {activeTab === "how" && <HowItWorks stationName={stationName} onGo={(t) => setActiveTab(t)} />}
 
       {/* Station profile tab */}
       {activeTab === "profile" && <StationProfileForm stationId={stationId} stationName={stationName} />}

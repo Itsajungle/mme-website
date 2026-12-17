@@ -45,6 +45,7 @@ export function localeForClientId(clientId: string | undefined | null): DemoLoca
 
 export function localeForStation(stationSlug: string | undefined | null): DemoLocale {
   if (!stationSlug) return "ie";
+  if (stationSlug.startsWith("demo-")) return "uk"; // the made-up station in the walkthrough
   const owner = CLIENTS.find((c) => c.stations.some((s) => s.slug === stationSlug));
   return localeForClientId(owner?.id);
 }
