@@ -1,6 +1,7 @@
 import { evaluateConcept } from "@/lib/kova";
 import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/audio-engine/script-generator";
 import { localeForStation } from "@/lib/demo-locale";
+import { writeRadioScript } from "@/lib/radio/write-script";
 import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
 import type { GenerateRequest, GenerateResponse } from "@/lib/sales-portal/types";
 import { VOICE_ROSTER, TONE_VOICE_MAP } from "@/lib/sales-portal/types";
@@ -89,6 +90,8 @@ function calculateComProdScore(
 
 // ── POST Handler ────────────────────────────────────────────
 
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   try {
     const body: GenerateRequest = await request.json();
@@ -148,23 +151,19 @@ export async function POST(request: Request) {
     const uk = localeForStation(body.stationId) === "uk";
     let generated: GeneratedScript = templateScript();
     try {
-      const aiRes = await fetch(new URL("/api/radio/generate-script", request.url), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          promotion: body.keyMessage,
-          duration: scriptDuration,
-          tone: body.tone,
-          triggerType: "general",
-          brandName: body.advertiserName,
-          businessType: body.businessType,
-          locations: [],
-          logoLine: body.advertiserName,
-          market: uk ? "uk" : "ie",
-        }),
+      const aiRes = await writeRadioScript({
+        promotion: body.keyMessage,
+        duration: scriptDuration,
+        tone: body.tone,
+        triggerType: "general",
+        brandName: body.advertiserName,
+        businessType: body.businessType,
+        locations: [],
+        logoLine: body.advertiserName,
+        market: uk ? "uk" : "ie",
       });
-      if (aiRes.ok) {
-        const ai = await aiRes.json();
+      if (aiRes.status === 200) {
+        const ai = aiRes.data;
         if (Array.isArray(ai.segments) && ai.segments.some((seg: { type: string }) => seg.type === "voice")) {
           const segments: ScriptSegment[] = ai.segments.map(
             (seg: { type: string; text?: string; direction?: string }) => {
