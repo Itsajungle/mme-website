@@ -20,12 +20,17 @@ interface QuickBriefFormProps {
   onSubmit: (brief: DemoAdBrief) => Promise<void>;
   loading?: boolean;
   disabled?: boolean;
+  seed?: { advertiserName?: string; businessType?: string; keyMessage?: string }; // start filled in for a prospect
 }
 
-export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled }: QuickBriefFormProps) {
-  const [advertiserName, setAdvertiserName] = useState("");
-  const [businessType, setBusinessType] = useState<BusinessType | "">("");
-  const [keyMessage, setKeyMessage] = useState("");
+export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled, seed }: QuickBriefFormProps) {
+  const [advertiserName, setAdvertiserName] = useState(seed?.advertiserName ?? "");
+  const [businessType, setBusinessType] = useState<BusinessType | "">(() => {
+    const s = seed?.businessType ?? "";
+    if (!s) return "";
+    return (BUSINESS_TYPES as readonly string[]).includes(s) ? (s as BusinessType) : "Other";
+  });
+  const [keyMessage, setKeyMessage] = useState(seed?.keyMessage ?? "");
   const [duration, setDuration] = useState(30);
   const [tone, setTone] = useState<Tone>("friendly");
   const [mode, setMode] = useState<GenerationMode>("automated");
@@ -231,7 +236,7 @@ export function QuickBriefForm({ stationId, repId, onSubmit, loading, disabled }
           </div>
           <p className="text-[10px] text-text-muted mt-1">
             {mode === "automated"
-              ? "Kova generates script + audio automatically"
+              ? "Script and audio are made automatically"
               : "Edit the script before audio generation"}
           </p>
         </div>

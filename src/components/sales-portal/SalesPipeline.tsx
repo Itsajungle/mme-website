@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Mic, Plus } from "lucide-react";
+import type { Prospect } from "@/lib/sales-portal/prospects";
 import {
   PIPELINE_STAGES,
-  MOCK_CLIENTS,
   SALES_REPS,
   type PipelineStageId,
   type Temperature,
@@ -30,12 +31,16 @@ function formatValue(v: number): string {
 
 interface SalesPipelineProps {
   filterRepId?: string | null;
+  prospects: Prospect[];
+  adCounts?: Record<string, number>;
+  onOpen?: (p: Prospect) => void;
+  onAdd?: () => void;
 }
 
-export function SalesPipeline({ filterRepId }: SalesPipelineProps = {}) {
+export function SalesPipeline({ filterRepId, prospects, adCounts = {}, onOpen, onAdd }: SalesPipelineProps) {
   const filteredClients = filterRepId
-    ? MOCK_CLIENTS.filter((c) => c.assignedRep === filterRepId)
-    : MOCK_CLIENTS;
+    ? prospects.filter((c) => c.assignedRep === filterRepId)
+    : prospects;
 
   const clientsByStage = (stageId: PipelineStageId) =>
     filteredClients.filter((c) => c.pipelineStage === stageId);
@@ -50,6 +55,11 @@ export function SalesPipeline({ filterRepId }: SalesPipelineProps = {}) {
           </p>
         </div>
         <div className="flex items-center gap-3 text-[10px] font-medium">
+          {onAdd && (
+            <button onClick={onAdd} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-bold text-bg hover:bg-accent-hover">
+              <Plus size={13} /> Add prospect
+            </button>
+          )}
           {(["hot", "warm", "cool"] as const).map((t) => (
             <span key={t} className={cn("flex items-center gap-1.5 uppercase tracking-wider", TEMP_STYLES[t].text)}>
               <span className={cn("h-2 w-2 rounded-full", t === "hot" ? "bg-red-500" : t === "warm" ? "bg-amber-500" : "bg-blue-400")} />
@@ -101,8 +111,10 @@ export function SalesPipeline({ filterRepId }: SalesPipelineProps = {}) {
                   return (
                     <div
                       key={client.id}
+                      onClick={() => onOpen?.(client)}
+                      title="Open this prospect"
                       className={cn(
-                        "rounded-lg border p-3 transition-all hover:scale-[1.02] hover:shadow-lg cursor-default",
+                        "rounded-lg border p-3 transition-all hover:scale-[1.02] hover:shadow-lg cursor-pointer",
                         "bg-bg-card",
                         temp.border
                       )}
@@ -137,6 +149,11 @@ export function SalesPipeline({ filterRepId }: SalesPipelineProps = {}) {
                       <p className="text-[9px] text-text-muted mt-2 leading-snug truncate" title={client.nextAction}>
                         → {client.nextAction}
                       </p>
+                      {(adCounts[client.id] ?? 0) > 0 && (
+                        <p className="mt-1.5 flex items-center gap-1 text-[9px] font-medium text-accent">
+                          <Mic size={9} /> {adCounts[client.id] === 1 ? "1 spec ad" : `${adCounts[client.id]} spec ads`}
+                        </p>
+                      )}
                     </div>
                   );
                 })}

@@ -45,6 +45,8 @@ import { DEMO_REPS } from "@/lib/sales-portal/demo-reps";
 import { SALES_REPS } from "@/lib/sales-portal/demo-data";
 
 import { getDemoLocale } from "@/lib/demo-locale";
+import { useProspects, blankProspect, type Prospect } from "@/lib/sales-portal/prospects";
+import { ProspectPanel } from "./ProspectPanel";
 type PortalTab = "pipeline" | "calendar" | "team" | "pitch" | "assistant" | "studio";
 
 const TABS: { id: PortalTab; label: string; icon: typeof Kanban }[] = [
@@ -136,6 +138,30 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
   // Activity feed (seeded with demo data)
   const [activities, setActivities] = useState<DemoAdActivity[]>(() => seededActivities());
 
+  // Prospect records and the spec ads filed against them
+  const { prospects, ads: specAds, error: prospectError, saveProspect, saveSpecAd } = useProspects(stationId);
+  const [openProspect, setOpenProspect] = useState<Prospect | null>(null);
+  const [specFor, setSpecFor] = useState<Prospect | null>(null);
+  const specForRef = useRef<Prospect | null>(null);
+  specForRef.current = specFor;
+  const [briefSeed, setBriefSeed] = useState(0);
+  const [filedMsg, setFiledMsg] = useState("");
+  const adCounts = specAds.reduce<Record<string, number>>((m, a) => { m[a.prospectId] = (m[a.prospectId] || 0) + 1; return m; }, {});
+
+  // A finished ad made from a prospect's record is filed on that record.
+  const fileSpecAd = useCallback(async (ad: {
+    advertiserName: string; keyMessage?: string; script?: string; audioUrl: string; duration?: number; tone?: string; score?: number;
+  }) => {
+    const target = specForRef.current;
+    if (!target || !target.id) return;
+    try {
+      await saveSpecAd({ prospectId: target.id, repId: selectedRepId, ...ad });
+      setFiledMsg(`Filed on ${target.name}'s record.`);
+    } catch (e) {
+      setFiledMsg(`The ad was made but could not be filed on ${target.name}'s record. ${e instanceof Error ? e.message : ""}`);
+    }
+  }, [saveSpecAd, selectedRepId]);
+
   // Filter activities for the selected rep
   const repActivities = activities.filter((a) => a.repId === selectedRepId);
 
@@ -184,6 +210,9 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       }
 
       setCurrentAd(data as GenerateResponse);
+      if (data.audioUrl) {
+        void fileSpecAd({ advertiserName: data.advertiserName, keyMessage: data.keyMessage, script: data.script, audioUrl: data.audioUrl, duration: data.duration, tone: data.tone, score: data.comptrodScore });
+      }
 
       if (data.mode === "hybrid") {
         setShowScriptEditor(true);
@@ -217,7 +246,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
     } finally {
       setGenerating(false);
     }
-  }, [selectedRepId]);
+  }, [selectedRepId, fileSpecAd]);
 
   // ── Generate Audio (Hybrid) ─────────────────────────────
 
@@ -268,6 +297,8 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
         setShowScriptEditor(false);
         setPipelineStep("complete");
 
+        void fileSpecAd({ advertiserName: currentAd.advertiserName, keyMessage: currentAd.keyMessage, script: editedScript, audioUrl: data.audioUrl, duration: currentAd.duration, tone: currentAd.tone, score: data.comptrodScore });
+
         // Update activity feed
         setActivities((prev) =>
           prev.map((a) =>
@@ -284,7 +315,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
         setGeneratingAudio(false);
       }
     },
-    [currentAd, stationId, selectedRepId]
+    [currentAd, stationId, selectedRepId, fileSpecAd]
   );
 
   // ── Audio Controls ──────────────────────────────────────
@@ -364,7 +395,36 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       </div>
 
       {/* Pipeline tab */}
-      {activeTab === "pipeline" && <SalesPipeline filterRepId={filterRepId} />}
+      {activeTab === "pipeline" && (
+        <div className="space-y-4">
+          {prospectError && <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 text-xs text-red-400">{prospectError}</p>}
+          {openProspect && (
+            <ProspectPanel
+              key={openProspect.id || "new"}
+              prospect={openProspect}
+              ads={specAds.filter((a) => a.prospectId === openProspect.id)}
+              onSave={async (p) => { const saved = await saveProspect(p); setOpenProspect(saved); return saved; }}
+              onClose={() => setOpenProspect(null)}
+              onMakeSpecAd={(p) => {
+                setOpenProspect(p);
+                setSpecFor(p);
+                specForRef.current = p;
+                setFiledMsg("");
+                handleReset();
+                setBriefSeed((n) => n + 1);
+                setActiveTab("studio");
+              }}
+            />
+          )}
+          <SalesPipeline
+            filterRepId={filterRepId}
+            prospects={prospects}
+            adCounts={adCounts}
+            onOpen={(p) => { setOpenProspect(p); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            onAdd={() => { setOpenProspect(blankProspect(filterRepId || SALES_REPS[0]?.id || "")); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+          />
+        </div>
+      )}
 
       {/* Calendar tab */}
       {activeTab === "calendar" && <SalesCalendar />}
@@ -384,12 +444,29 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       {/* Rep Selector */}
       <RepSelector selectedRepId={selectedRepId} onSelectRep={setSelectedRepId} />
 
+      {/* Making a spec ad for a prospect */}
+      {specFor && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent/5 px-4 py-3">
+          <Mic size={16} className="text-accent" />
+          <p className="flex-1 text-sm text-text">
+            Spec ad for <span className="font-semibold">{specFor.name}</span>.{" "}
+            <span className="text-text-muted">{filedMsg || "The finished ad is filed on their record."}</span>
+          </p>
+          <button onClick={() => { setOpenProspect(specFor); setActiveTab("pipeline"); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:border-accent">
+            Back to prospect
+          </button>
+          <button onClick={() => { setSpecFor(null); setFiledMsg(""); }} className="text-xs text-text-muted hover:text-text">
+            Stop filing
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-heading text-xl font-bold text-text">Demo Ad Studio</h2>
           <p className="text-sm text-text-muted mt-0.5">
-            Kova-powered demo ad generation for {stationName}
+            Demo ads made in minutes for {stationName}
           </p>
         </div>
         {currentAd && (
@@ -486,7 +563,8 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
               />
             ) : (
               <QuickBriefForm
-                key="form"
+                key={`form-${briefSeed}`}
+                seed={specFor ? { advertiserName: specFor.name, businessType: specFor.sector, keyMessage: specFor.offer } : undefined}
                 stationId={stationId}
                 repId={selectedRepId}
                 onSubmit={handleGenerate}
