@@ -1,4 +1,4 @@
-// Save a finished spec ad against a prospect.
+// Save a finished demo ad against a prospect.
 
 export const runtime = "nodejs";
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const audioUrl = typeof b?.audioUrl === "string" && AUDIO_URL.test(b.audioUrl) ? b.audioUrl : null;
     const advertiser = text(b?.advertiserName, 120);
     if (!advertiser || !audioUrl) {
-      return Response.json({ error: "A spec ad needs a business name and finished audio" }, { status: 400 });
+      return Response.json({ error: "A demo ad needs a business name and finished audio" }, { status: 400 });
     }
 
     const row = {
@@ -49,12 +49,12 @@ export async function POST(request: Request) {
     });
     if (!res.ok) {
       console.error("[spec-ads] save", res.status, await res.text().catch(() => ""));
-      return Response.json({ error: "Could not save the spec ad" }, { status: 502 });
+      return Response.json({ error: "Could not save the demo ad" }, { status: 502 });
     }
     const rows = await res.json();
     return Response.json({ ad: rows[0] });
   } catch (e) {
     console.error("[spec-ads] save", e);
-    return Response.json({ error: "Could not save the spec ad" }, { status: 500 });
+    return Response.json({ error: "Could not save the demo ad" }, { status: 500 });
   }
 }

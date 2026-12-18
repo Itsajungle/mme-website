@@ -164,7 +164,7 @@ export function useProspects(stationId: string) {
       body: JSON.stringify({ station: stationId, ...ad }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Could not save the spec ad");
+    if (!res.ok) throw new Error(data.error || "Could not save the demo ad");
     await load();
   }, [stationId, load]);
 

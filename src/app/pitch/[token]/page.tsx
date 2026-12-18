@@ -1,7 +1,7 @@
 "use client";
 
 // The pitch deck. A rep presents it full screen and can send the same link afterwards.
-// It is built from the station's own profile, the prospect and the spec ad. A slide with nothing to say is left out.
+// It is built from the station's own profile, the prospect and the demo ad. A slide with nothing to say is left out.
 
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, Loader2, Maximize2, Minimize2, Pause, Play, Printer } from "lucide-react";

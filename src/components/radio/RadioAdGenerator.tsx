@@ -95,7 +95,7 @@ interface RadioAdGeneratorProps {
   brand: Brand;
   mode: "automated" | "hybrid";
   onAudioGenerated?: (segments: TimelineSegment[], duration: string) => void;
-  initialPromotion?: string; // start with the brief filled in (sales spec ads)
+  initialPromotion?: string; // start with the brief filled in (sales demo ads)
 }
 
 export function RadioAdGenerator({ brand, mode, onAudioGenerated, initialPromotion }: RadioAdGeneratorProps) {

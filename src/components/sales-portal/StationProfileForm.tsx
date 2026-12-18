@@ -1,6 +1,6 @@
 "use client";
 
-// The page a station fills in once. Spec ads, business cases and pitches draw on it.
+// The page a station fills in once. Demo ads, business cases and pitches draw on it.
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Pause, Play, Plus, Save, Trash2, Upload } from "lucide-react";
@@ -101,7 +101,7 @@ export function StationProfileForm({ stationId, stationName }: { stationId: stri
         <div>
           <h2 className="font-heading text-xl font-bold text-text">Station Profile</h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            {stationName} in its own words. Filled in once, then used in every spec ad, business case and pitch. {progress.done} of {progress.of} sections started.
+            {stationName} in its own words. Filled in once, then used in every demo ad, business case and pitch. {progress.done} of {progress.of} sections started.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -131,7 +131,7 @@ export function StationProfileForm({ stationId, stationName }: { stationId: stri
 
         <div className={card}>
           <h3 className="text-sm font-bold text-text">Sonic logo</h3>
-          <p className="text-xs text-text-muted">The station&apos;s jingle or ident. It can close every quick spec ad, so the prospect hears their ad on your station.</p>
+          <p className="text-xs text-text-muted">The station&apos;s jingle or ident. It can close every quick demo ad, so the prospect hears their ad on your station.</p>
           {p.sonicLogoUrl ? (
             <div className="flex items-center gap-3 rounded-lg border border-border bg-bg-deep px-3 py-2">
               <button onClick={toggleLogo} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent hover:bg-accent/25" aria-label={playing ? "Pause" : "Play"}>
@@ -156,7 +156,7 @@ export function StationProfileForm({ stationId, stationName }: { stationId: stri
           <input ref={file} type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadLogo(f); }} />
           <label className="flex items-center gap-2 text-xs text-text-secondary">
             <input type="checkbox" checked={p.sonicLogoOnSpecAds} onChange={(e) => set("sonicLogoOnSpecAds", e.target.checked)} />
-            Close quick spec ads with it
+            Close quick demo ads with it
           </label>
         </div>
 

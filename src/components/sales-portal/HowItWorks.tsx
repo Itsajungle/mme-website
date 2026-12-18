@@ -28,7 +28,7 @@ const STEPS: { key: string; title: string; line: string; icon: typeof Radio; tab
   { key: "station", title: "The station", line: "Filled in once, used everywhere", icon: Radio, tab: "profile", cta: "Fill in your station profile" },
   { key: "prospect", title: "The prospect", line: "A local business, written up", icon: Search, tab: "pipeline", cta: "Open the pipeline" },
   { key: "case", title: "The business case", line: "Why radio, why this station", icon: FileText, tab: "assistant", cta: "See the Sales Assistant" },
-  { key: "ad", title: "The spec ad", line: "Their own ad, in minutes", icon: Mic, tab: "studio", cta: "Make a spec ad" },
+  { key: "ad", title: "The demo ad", line: "Their own ad, in minutes", icon: Mic, tab: "studio", cta: "Make a demo ad" },
   { key: "pitch", title: "The pitch", line: "A deck the rep presents", icon: Presentation, tab: "pipeline", cta: "Build a pitch on a prospect" },
 ];
 
@@ -126,7 +126,7 @@ export function HowItWorks({ stationName, onGo }: { stationName: string; onGo: (
           <Row label="Listening hours" value={s?.listeningHours} delay={3.3} />
         </div>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 4 }} className="text-xs text-text-muted">
-          The station fills this in once. Every script, spec ad and pitch draws on it, so nothing is typed twice and nothing is invented.
+          The station fills this in once. Every script, demo ad and pitch draws on it, so nothing is typed twice and nothing is invented.
         </motion.p>
       </div>
     ),

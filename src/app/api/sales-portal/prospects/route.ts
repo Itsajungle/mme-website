@@ -1,4 +1,4 @@
-// Prospect records and their spec ads for a station's sales team.
+// Prospect records and their demo ads for a station's sales team.
 // Server-side access only: the tables have no public policies.
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ const text = (v: unknown, max: number): string | null => {
 const STAGES = ["first-contact", "discovery-call", "demo-booked", "proposal-sent", "negotiating", "closed"];
 const TEMPS = ["hot", "warm", "cool", "landed"];
 
-/** Everything the sales screens need for one station: saved prospects and their spec ads. */
+/** Everything the sales screens need for one station: saved prospects and their demo ads. */
 export async function GET(request: Request) {
   const station = new URL(request.url).searchParams.get("station") || "";
   if (!SAFE_ID.test(station)) return Response.json({ error: "Unknown station" }, { status: 400 });

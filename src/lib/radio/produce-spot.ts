@@ -1,5 +1,5 @@
 // Turn a script into a finished spot on the server: voice, music bed, one sound effect, mixed and levelled.
-// Used by the sales team's spec ad builder.
+// Used by the sales team's demo ad builder.
 
 import { generateSpeech, generateDialogue, generateMusic, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, type RenderClip, type RenderTrack } from "@/lib/audio-engine/ffmpeg";

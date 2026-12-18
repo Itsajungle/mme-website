@@ -252,7 +252,7 @@ export function RepPitchView({ filterRepId, prospects, adCounts = {}, onMove, on
         ))}
         <div className="flex items-center gap-1.5">
           <Mic size={10} className="text-[#00FF96]" />
-          <span className="text-[10px] text-text-muted">Has a spec ad</span>
+          <span className="text-[10px] text-text-muted">Has a demo ad</span>
         </div>
         <span className="ml-auto flex items-center gap-1.5 text-[10px] text-text-muted"><TrendingUp size={11} /> Click a lead to advance it or drop it back</span>
       </div>

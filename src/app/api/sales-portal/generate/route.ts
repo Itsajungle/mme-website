@@ -277,7 +277,7 @@ export async function POST(request: Request) {
         businessType: body.businessType,
         musicStyle,
         sfx: sfxSpots,
-        name: `${body.advertiserName} spec ad`,
+        name: `${body.advertiserName} demo ad`,
       });
       audioUrl = spot.audioUrl;
     } catch (audioErr) {

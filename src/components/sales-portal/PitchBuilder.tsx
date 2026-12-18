@@ -1,6 +1,6 @@
 "use client";
 
-// Build the pitch for a prospect: choose the spec ad, set the package and price, then present it.
+// Build the pitch for a prospect: choose the demo ad, set the package and price, then present it.
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, Plus, Presentation, Save, Trash2 } from "lucide-react";
@@ -114,7 +114,7 @@ export function PitchBuilder({ prospect, ads, stationId, stationName }: { prospe
       <div>
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">The pitch</h4>
         <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-xs text-text-muted">
-          Make a spec ad first. The pitch is built around it.
+          Make a demo ad first. The pitch is built around it.
         </p>
       </div>
     );
@@ -125,11 +125,11 @@ export function PitchBuilder({ prospect, ads, stationId, stationName }: { prospe
       <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">The pitch</h4>
       <div className="rounded-lg border border-border bg-bg-deep p-4 space-y-3">
         <p className="text-xs text-text-muted">
-          A deck you present, built from the station profile, this record and the spec ad. The ad plays from inside it. The same link can be sent afterwards.
+          A deck you present, built from the station profile, this record and the demo ad. The ad plays from inside it. The same link can be sent afterwards.
         </p>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div>
-            <span className={label}>Spec ad to play</span>
+            <span className={label}>Demo ad to play</span>
             <select className={input} value={adId} onChange={(e) => { setAdId(e.target.value); touch(); }}>
               {ads.map((a) => (
                 <option key={a.id} value={a.id}>

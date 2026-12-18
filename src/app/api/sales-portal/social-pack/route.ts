@@ -1,4 +1,4 @@
-// Social packs: the posts, pictures and video that go with a prospect's spec ad.
+// Social packs: the posts, pictures and video that go with a prospect's demo ad.
 // Server-side access only: the table has no public policies. Nothing here publishes anything.
 
 import { loadStationProfile } from "@/lib/radio/station-profile";
@@ -84,10 +84,10 @@ export async function POST(request: Request) {
       return Response.json({ pack });
     }
 
-    // Make a new pack from a spec ad.
+    // Make a new pack from a demo ad.
     const prospectId = String(b?.prospectId || "");
     const specAdId = String(b?.specAdId || "");
-    if (!SAFE_ID.test(prospectId) || !UUID.test(specAdId)) return Response.json({ error: "Choose a spec ad first" }, { status: 400 });
+    if (!SAFE_ID.test(prospectId) || !UUID.test(specAdId)) return Response.json({ error: "Choose a demo ad first" }, { status: 400 });
 
     const [ar, pr] = await Promise.all([
       fetch(`${s.base}/rest/v1/radio_spec_ads?id=eq.${specAdId}&station_id=eq.${station}&limit=1`, { headers: s.headers, cache: "no-store" }),
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     ]);
     const ad = ar.ok ? (await ar.json())[0] : null;
     const prospect = pr.ok ? (await pr.json())[0] : null;
-    if (!ad || !ad.script) return Response.json({ error: "That spec ad has no script to work from" }, { status: 400 });
+    if (!ad || !ad.script) return Response.json({ error: "That demo ad has no script to work from" }, { status: 400 });
 
     const stationName = typeof b?.stationName === "string" ? b.stationName.trim().slice(0, 120) : "";
     const profile = await loadStationProfile(station).catch(() => null);

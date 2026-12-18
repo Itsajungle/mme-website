@@ -1,7 +1,7 @@
 "use client";
 
 // The social side of a prospect's campaign: posts with their own pictures and a video, made from
-// their spec ad in their brand's colours and look, for their own pages and for the station's pages.
+// their demo ad in their brand's colours and look, for their own pages and for the station's pages.
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Film, Loader2, Share2 } from "lucide-react";
@@ -101,7 +101,7 @@ export function SocialPack({ prospect, ads, stationId, stationName, onBrandSugge
           For their own pages and for {stationName}&apos;s pages.
         </p>
         {ads.length === 0 ? (
-          <p className="mt-2 text-xs text-text-muted">Make a spec ad first. The social pack is built from it.</p>
+          <p className="mt-2 text-xs text-text-muted">Make a demo ad first. The social pack is built from it.</p>
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {ads.length > 1 && (

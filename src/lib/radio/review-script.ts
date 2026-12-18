@@ -1,4 +1,4 @@
-// The book-driven script review, shared by the creative director screen and the sales spec ads.
+// The book-driven script review, shared by the creative director screen and the sales demo ads.
 import Anthropic from "@anthropic-ai/sdk";
 import { CRA_WRITER_PRINCIPLES, CRA_CD_AREAS } from "@/lib/radio/creative-principles";
 

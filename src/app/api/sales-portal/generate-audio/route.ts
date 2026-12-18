@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         businessType: body.businessType ?? "Other",
         musicStyle: MUSIC[body.tone ?? "friendly"] ?? "Upbeat, bright music bed",
         sfx: [],
-        name: "spec ad",
+        name: "demo ad",
       });
       audioUrl = spot.audioUrl;
     } catch (audioErr) {

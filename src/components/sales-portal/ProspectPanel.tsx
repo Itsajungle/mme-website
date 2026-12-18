@@ -1,6 +1,6 @@
 "use client";
 
-// One prospect: who they are, who to talk to, what they might advertise, and every spec ad made for them.
+// One prospect: who they are, who to talk to, what they might advertise, and every demo ad made for them.
 
 import { useEffect, useRef, useState } from "react";
 import { Building2, Download, Loader2, Mic, Pause, Play, Save, User, X } from "lucide-react";
@@ -115,7 +115,7 @@ export function ProspectPanel({
           <div>
             <h3 className="font-heading text-base font-semibold text-text">{p.name || "New prospect"}</h3>
             <p className="text-xs text-text-muted">
-              {ads.length === 0 ? "No spec ads yet" : ads.length === 1 ? "1 spec ad" : `${ads.length} spec ads`}
+              {ads.length === 0 ? "No demo ads yet" : ads.length === 1 ? "1 demo ad" : `${ads.length} demo ads`}
               {p.saved ? "" : " · not saved yet"}
             </p>
           </div>
@@ -152,7 +152,7 @@ export function ProspectPanel({
           <div>
             <span className={label}>What could they advertise?</span>
             <textarea className={cn(input, "resize-none")} rows={3} value={p.offer} onChange={(e) => set("offer", e.target.value)} maxLength={600}
-              placeholder="The offer, sale, opening or message. This becomes the brief for the spec ad." />
+              placeholder="The offer, sale, opening or message. This becomes the brief for the demo ad." />
           </div>
           <div>
             <span className={label}>Notes</span>
@@ -213,7 +213,7 @@ export function ProspectPanel({
             </div>
             <div className="col-span-2">
               <span className={label}>Next action</span>
-              <input className={input} value={p.nextAction} onChange={(e) => set("nextAction", e.target.value)} placeholder="Send the spec ad, call Thursday…" maxLength={200} />
+              <input className={input} value={p.nextAction} onChange={(e) => set("nextAction", e.target.value)} placeholder="Send the demo ad, call Thursday…" maxLength={200} />
             </div>
           </div>
 
@@ -221,7 +221,7 @@ export function ProspectPanel({
             <button onClick={() => void makeSpecAd()} disabled={saving}
               className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-bg hover:bg-accent-hover disabled:opacity-50">
               <Mic size={15} />
-              Make a spec ad
+              Make a demo ad
             </button>
             <button onClick={() => void save()} disabled={saving || !dirty}
               className="flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-text hover:border-accent disabled:opacity-40">
@@ -264,12 +264,12 @@ export function ProspectPanel({
         </div>
       </div>
 
-      {/* Spec ads made for this prospect */}
+      {/* Demo ads made for this prospect */}
       <div>
-        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">Spec ads for {p.name || "this prospect"}</h4>
+        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">Demo ads for {p.name || "this prospect"}</h4>
         {ads.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-xs text-text-muted">
-            None yet. “Make a spec ad” opens the studio with this business already filled in, and the finished ad is filed here.
+            None yet. “Make a demo ad” opens the studio with this business already filled in, and the finished ad is filed here.
           </p>
         ) : (
           <div className="space-y-2">

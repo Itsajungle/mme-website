@@ -151,7 +151,7 @@ export function SalesPipeline({ filterRepId, prospects, adCounts = {}, onOpen, o
                       </p>
                       {(adCounts[client.id] ?? 0) > 0 && (
                         <p className="mt-1.5 flex items-center gap-1 text-[9px] font-medium text-accent">
-                          <Mic size={9} /> {adCounts[client.id] === 1 ? "1 spec ad" : `${adCounts[client.id]} spec ads`}
+                          <Mic size={9} /> {adCounts[client.id] === 1 ? "1 demo ad" : `${adCounts[client.id]} demo ads`}
                         </p>
                       )}
                     </div>

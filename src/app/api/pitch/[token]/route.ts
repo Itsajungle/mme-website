@@ -22,7 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     const pitch = Array.isArray(pitches) ? pitches[0] : null;
     if (!pitch) return Response.json({ error: "This pitch link is not valid" }, { status: 404 });
 
-    // The chosen spec ad, or the newest one for this prospect.
+    // The chosen demo ad, or the newest one for this prospect.
     const adQuery = pitch.spec_ad_id
       ? `id=eq.${pitch.spec_ad_id}`
       : `station_id=eq.${pitch.station_id}&prospect_id=eq.${pitch.prospect_id}&order=created_at.desc`;

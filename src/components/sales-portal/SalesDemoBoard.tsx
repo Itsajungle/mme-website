@@ -144,7 +144,7 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
   // Activity feed (seeded with demo data)
   const [activities, setActivities] = useState<DemoAdActivity[]>(() => seededActivities());
 
-  // Prospect records and the spec ads filed against them
+  // Prospect records and the demo ads filed against them
   const { prospects, ads: specAds, error: prospectError, saveProspect, saveSpecAd } = useProspects(stationId);
   const [openProspect, setOpenProspect] = useState<Prospect | null>(null);
   const [specFor, setSpecFor] = useState<Prospect | null>(null);
@@ -483,12 +483,12 @@ export function SalesDemoBoard({ stationId, stationName }: SalesDemoBoardProps) 
       {/* Rep Selector */}
       <RepSelector selectedRepId={selectedRepId} onSelectRep={setSelectedRepId} />
 
-      {/* Making a spec ad for a prospect */}
+      {/* Making a demo ad for a prospect */}
       {specFor && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent/5 px-4 py-3">
           <Mic size={16} className="text-accent" />
           <p className="flex-1 text-sm text-text">
-            Spec ad for <span className="font-semibold">{specFor.name}</span>.{" "}
+            Demo ad for <span className="font-semibold">{specFor.name}</span>.{" "}
             <span className="text-text-muted">{filedMsg || "The finished ad is filed on their record."}</span>
           </p>
           <div className="flex rounded-lg border border-border p-0.5">

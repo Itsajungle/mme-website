@@ -1,7 +1,7 @@
 "use client";
 
 // The same pitch as a PowerPoint file, for reps who present from their own deck.
-// Built in the browser. The spec ad and the station's jingle are embedded, so they play from the slide.
+// Built in the browser. The demo ad and the station's jingle are embedded, so they play from the slide.
 
 import { JOINED_UP_RESEARCH } from "@/lib/sales-portal/research";
 
@@ -125,7 +125,7 @@ export async function buildPitchPptx(
     }
   }
 
-  // 4. The spec ad
+  // 4. The demo ad
   if (d.ad) {
     const slide = pptx.addSlide();
     slide.background = { color: BG };
