@@ -173,7 +173,7 @@ export function HowItWorks({ stationName, onGo }: { stationName: string; onGo: (
           <div>
             <h3 className="font-heading text-2xl font-bold text-text">{p?.name || "The business"}, on air</h3>
             <p className="text-sm text-text-muted">
-              {ad?.duration ? `${ad.duration} seconds. ` : ""}Written, cast, voiced and mixed by the platform, and closed with the station&apos;s own jingle.
+              {ad?.duration ? `${ad.duration} seconds. ` : ""}Written, cast, voiced and mixed by the platform, and closed with a jingle of their own.
             </p>
           </div>
           {ad?.audioUrl && <PlayButton big playing={playing === ad.audioUrl} onClick={() => toggle(ad.audioUrl)} label="Play the ad" />}
