@@ -44,6 +44,7 @@ RULES
 - Use only facts that are in the script or the brief. Never invent a price, saving, date, opening time, phone number, address, award or claim. If a detail is missing, leave it out.
 - Write for people scrolling: the first line must earn the stop. Short paragraphs. One thing to do at the end.
 - Plain, warm British English. No exclamation-mark shouting, no emoji, no jargon.
+- Punctuate with full stops and commas. A dash may appear once across all four posts at most.
 - At most three hashtags per post, and only ones a local person would actually use.
 - Never name any software, tool or supplier.
 
