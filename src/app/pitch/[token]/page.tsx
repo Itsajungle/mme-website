@@ -16,7 +16,7 @@ interface PitchData {
   date: string;
   package: { headline?: string; lines?: { label: string; price: string }[]; total?: string; note?: string };
   ad: { audioUrl: string; script: string; duration: number | null } | null;
-  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string }[] } | null;
+  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string; imageUrl?: string }[] } | null;
   station: {
     strapline: string; sound: string; coverage: string; towns: string; audienceAge: string; audience: string;
     weeklyReach: string; listeningHours: string; figuresSource: string; sonicLogoUrl: string; salesContact: string;
@@ -183,9 +183,15 @@ export default function PitchPage({ params }: { params: Promise<{ token: string 
               </div>
               <div className="space-y-4">
                 {so.posts.map((p, k) => (
-                  <div key={k} className="rounded-2xl border border-border bg-bg-card px-5 py-4">
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-accent">{p.where === "station" ? `On ${station}'s pages` : "On your own pages"}</p>
-                    <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-base leading-relaxed text-text-secondary">{p.caption}</p>
+                  <div key={k} className="flex gap-4 rounded-2xl border border-border bg-bg-card p-4">
+                    {p.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.imageUrl} alt="" className="h-32 w-32 shrink-0 rounded-xl object-cover sm:h-40 sm:w-40" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-widest text-accent">{p.where === "station" ? `On ${station}'s pages` : "On your own pages"}</p>
+                      <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-base leading-relaxed text-text-secondary">{p.caption}</p>
+                    </div>
                   </div>
                 ))}
                 <div className="flex items-baseline justify-between gap-6 rounded-2xl border border-accent/50 bg-accent/5 px-5 py-4">

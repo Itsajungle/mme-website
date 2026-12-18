@@ -26,6 +26,11 @@ export interface Prospect {
   notes: string;
   isClient: boolean;
   socialAddon: boolean;
+  brandPrimary: string;
+  brandAccent: string;
+  brandLook: string;
+  brandTone: string;
+  brandSuggested: boolean;
   saved: boolean; // has a saved record behind it
 }
 
@@ -49,6 +54,7 @@ interface Row {
   contact_email: string | null; contact_phone: string | null; website: string | null; location: string | null;
   offer: string | null; notes: string | null; next_action: string | null; created_at: string; updated_at?: string;
   is_client?: boolean | null; social_addon?: boolean | null;
+  brand?: { primary?: string; accent?: string; look?: string; tone?: string; suggested?: boolean } | null;
 }
 
 interface AdRow {
@@ -59,7 +65,7 @@ interface AdRow {
 export const blankProspect = (repId: string): Prospect => ({
   id: "", name: "", sector: "", pipelineStage: "first-contact", temperature: "cool", assignedRep: repId, annualValue: 0,
   nextAction: "", daysInStage: 0, contactName: "", contactRole: "", contactEmail: "", contactPhone: "", website: "",
-  location: "", offer: "", notes: "", isClient: false, socialAddon: false, saved: false,
+  location: "", offer: "", notes: "", isClient: false, socialAddon: false, brandPrimary: "", brandAccent: "", brandLook: "", brandTone: "", brandSuggested: false, saved: false,
 });
 
 function fromRow(r: Row, base?: Prospect): Prospect {
@@ -84,6 +90,11 @@ function fromRow(r: Row, base?: Prospect): Prospect {
     notes: r.notes || "",
     isClient: r.is_client === true,
     socialAddon: r.social_addon === true,
+    brandPrimary: r.brand?.primary || "",
+    brandAccent: r.brand?.accent || "",
+    brandLook: r.brand?.look || "",
+    brandTone: r.brand?.tone || "",
+    brandSuggested: r.brand?.suggested === true,
     saved: true,
   };
 }

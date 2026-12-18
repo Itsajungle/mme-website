@@ -12,7 +12,7 @@ export interface PitchDeckData {
   date: string;
   package: { headline?: string; lines?: { label: string; price: string }[]; total?: string; note?: string };
   ad: { audioUrl: string; script: string; duration: number | null } | null;
-  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string }[] } | null;
+  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string; imageUrl?: string }[] } | null;
   station: {
     strapline: string; sound: string; coverage: string; towns: string; audienceAge: string; audience: string;
     weeklyReach: string; listeningHours: string; figuresSource: string; sonicLogoUrl: string; salesContact: string;

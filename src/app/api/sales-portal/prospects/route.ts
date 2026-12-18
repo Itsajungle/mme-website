@@ -57,6 +57,11 @@ export async function POST(request: Request) {
     if (!name) return Response.json({ error: "A prospect needs a business name" }, { status: 400 });
 
     const id = p.id && SAFE_ID.test(String(p.id)) ? String(p.id) : `p-${crypto.randomUUID().slice(0, 8)}`;
+    // Brand guidelines are only written when the rep has given some, so a save never wipes a suggested set.
+    const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : "");
+    const brand = { primary: hex(p.brandPrimary), accent: hex(p.brandAccent), look: text(p.brandLook, 400) || "", tone: text(p.brandTone, 400) || "", suggested: p.brandSuggested === true };
+    const hasBrand = !!(brand.primary || brand.accent || brand.look || brand.tone);
+
     const row = {
       station_id: station,
       id,
@@ -78,6 +83,7 @@ export async function POST(request: Request) {
       updated_at: new Date().toISOString(),
       ...(typeof p.isClient === "boolean" ? { is_client: p.isClient } : {}),
       ...(typeof p.socialAddon === "boolean" ? { social_addon: p.socialAddon } : {}),
+      ...(hasBrand ? { brand } : {}),
     };
 
     const res = await fetch(rest("/radio_prospects?on_conflict=station_id,id"), {

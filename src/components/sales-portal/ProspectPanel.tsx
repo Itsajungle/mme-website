@@ -234,6 +234,36 @@ export function ProspectPanel({
         </div>
       </div>
 
+      {/* Brand guidelines the social posts follow */}
+      <div className="rounded-lg border border-border bg-bg-deep p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-text-secondary">Brand guidelines</h4>
+          {p.brandSuggested && (
+            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">Suggested. Correct these to match theirs</span>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-text-muted">Their social posts follow these. Leave them empty and a set is suggested when the first social pack is made.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {([["brandPrimary", "Main colour", "#0B1220"], ["brandAccent", "Second colour", "#00E08A"]] as const).map(([k, name, fallback]) => (
+            <div key={k}>
+              <span className={label}>{name}</span>
+              <div className="flex items-center gap-2">
+                <input type="color" value={p[k] || fallback} onChange={(e) => { set(k, e.target.value); set("brandSuggested", false); }} className="h-9 w-12 cursor-pointer rounded border border-border bg-bg" aria-label={name} />
+                <input className={input} value={p[k]} onChange={(e) => { set(k, e.target.value); set("brandSuggested", false); }} placeholder="#1A2B3C" maxLength={7} />
+              </div>
+            </div>
+          ))}
+          <div>
+            <span className={label}>The look of their pictures</span>
+            <textarea className={cn(input, "min-h-[64px]")} value={p.brandLook} onChange={(e) => { set("brandLook", e.target.value); set("brandSuggested", false); }} placeholder="Bright, friendly, real people, lots of daylight…" maxLength={400} />
+          </div>
+          <div>
+            <span className={label}>How they talk</span>
+            <textarea className={cn(input, "min-h-[64px]")} value={p.brandTone} onChange={(e) => { set("brandTone", e.target.value); set("brandSuggested", false); }} placeholder="Warm and reassuring, never salesy…" maxLength={400} />
+          </div>
+        </div>
+      </div>
+
       {/* Spec ads made for this prospect */}
       <div>
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">Spec ads for {p.name || "this prospect"}</h4>
@@ -277,7 +307,16 @@ export function ProspectPanel({
       </div>
 
       {/* The social side of the same campaign */}
-      {p.saved && p.id && <SocialPack key={`social-${p.id}-${ads.length}`} prospect={p} ads={ads} stationId={stationId} stationName={stationName} />}
+      {p.saved && p.id && (
+        <SocialPack
+          key={`social-${p.id}-${ads.length}`}
+          prospect={p}
+          ads={ads}
+          stationId={stationId}
+          stationName={stationName}
+          onBrandSuggested={(b) => setP((cur) => ({ ...cur, brandPrimary: b.primary, brandAccent: b.accent, brandLook: b.look, brandTone: b.tone, brandSuggested: true }))}
+        />
+      )}
 
       {/* The pitch built around those ads */}
       {p.saved && p.id && <PitchBuilder key={`${p.id}-${ads.length}`} prospect={p} ads={ads} stationId={stationId} stationName={stationName} />}
