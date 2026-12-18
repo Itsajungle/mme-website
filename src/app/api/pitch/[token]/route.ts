@@ -32,6 +32,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
 
     const profile = await loadStationProfile(pitch.station_id);
 
+    // The social pack that goes with the ad, if one has been made.
+    const sr = await fetch(`${base}/rest/v1/radio_social_packs?station_id=eq.${pitch.station_id}&prospect_id=eq.${pitch.prospect_id}&order=created_at.desc&limit=10`, { headers, cache: "no-store" });
+    const packs: Array<{ spec_ad_id: string | null; line: string | null; card_file: string | null; clip_file: string | null; posts: Array<{ where: string; caption: string }> | null }> = sr.ok ? await sr.json() : [];
+    const pack = Array.isArray(packs) ? packs.find((x) => ad && x.spec_ad_id === ad.id) || packs[0] || null : null;
+    const serve = (f: string | null) => (f ? `/api/audio/serve?file=${f}` : "");
+    const pick = (where: string) => (pack && Array.isArray(pack.posts) ? pack.posts.find((x) => x.where === where) : undefined);
+
     return Response.json({
       stationName: pitch.station_name || "",
       prospectName: pitch.prospect_name,
@@ -39,6 +46,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
       date: pitch.updated_at,
       package: pitch.package || {},
       ad: ad ? { audioUrl: ad.audio_url, script: ad.script || "", duration: ad.duration || null } : null,
+      social: pack
+        ? {
+            line: pack.line || "",
+            cardUrl: serve(pack.card_file),
+            clipUrl: serve(pack.clip_file),
+            posts: [pick("client"), pick("station")]
+              .filter((x): x is { where: string; caption: string } => !!x)
+              .map((x) => ({ where: x.where, caption: String(x.caption || "").slice(0, 600) })),
+          }
+        : null,
       station: profile
         ? {
             strapline: profile.strapline,

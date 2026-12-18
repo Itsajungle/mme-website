@@ -76,6 +76,8 @@ export async function POST(request: Request) {
       notes: text(p.notes, 4000),
       next_action: text(p.nextAction, 200),
       updated_at: new Date().toISOString(),
+      ...(typeof p.isClient === "boolean" ? { is_client: p.isClient } : {}),
+      ...(typeof p.socialAddon === "boolean" ? { social_addon: p.socialAddon } : {}),
     };
 
     const res = await fetch(rest("/radio_prospects?on_conflict=station_id,id"), {

@@ -9,6 +9,7 @@ import { BUSINESS_TYPES } from "@/lib/sales-portal/types";
 import { PIPELINE_STAGES, SALES_REPS, type PipelineStageId, type Temperature } from "@/lib/sales-portal/demo-data";
 import type { Prospect, SpecAd } from "@/lib/sales-portal/prospects";
 import { PitchBuilder } from "./PitchBuilder";
+import { SocialPack } from "./SocialPack";
 
 const input = "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none";
 const label = "mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-muted";
@@ -46,6 +47,20 @@ export function ProspectPanel({
     setDirty(true);
     setMsg("");
   };
+
+  async function becomeClient(social: boolean) {
+    const next: Prospect = { ...p, isClient: true, socialAddon: social, pipelineStage: "closed" as PipelineStageId, temperature: "landed" as Temperature };
+    setSaving(true);
+    setErr("");
+    try {
+      const saved = await onSave(next);
+      setP(saved);
+      setDirty(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not save");
+    }
+    setSaving(false);
+  }
 
   async function save(): Promise<Prospect | null> {
     if (!p.name.trim()) {
@@ -261,8 +276,34 @@ export function ProspectPanel({
         )}
       </div>
 
+      {/* The social side of the same campaign */}
+      {p.saved && p.id && <SocialPack key={`social-${p.id}-${ads.length}`} prospect={p} ads={ads} stationId={stationId} stationName={stationName} />}
+
       {/* The pitch built around those ads */}
       {p.saved && p.id && <PitchBuilder key={`${p.id}-${ads.length}`} prospect={p} ads={ads} stationId={stationId} stationName={stationName} />}
+
+      {/* When they say yes */}
+      {p.saved && p.id && (
+        <div className="rounded-lg border border-border bg-bg-deep p-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-text-secondary">When they say yes</h4>
+          {p.isClient ? (
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent">Client</span>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
+                <input type="checkbox" checked={p.socialAddon} onChange={(e) => void becomeClient(e.target.checked)} className="h-4 w-4 accent-emerald-400" />
+                Social add-on, X per month
+              </label>
+              <span className="text-xs text-text-muted">{p.socialAddon ? "Their posts wait in the social pack above for approval." : "Radio only."}</span>
+            </div>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button onClick={() => void becomeClient(false)} disabled={saving} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:border-accent disabled:opacity-50">Radio only</button>
+              <button onClick={() => void becomeClient(true)} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-bg hover:bg-accent-hover disabled:opacity-50">Radio and social</button>
+              <span className="text-xs text-text-muted">Marks them as a client and moves them to Closed.</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

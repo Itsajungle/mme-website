@@ -6,6 +6,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, Loader2, Maximize2, Minimize2, Pause, Play, Printer } from "lucide-react";
 import { downloadPitchPptx } from "@/lib/sales-portal/pitch-pptx";
+import { JOINED_UP_RESEARCH } from "@/lib/sales-portal/research";
 import { cn } from "@/lib/utils";
 
 interface PitchData {
@@ -15,6 +16,7 @@ interface PitchData {
   date: string;
   package: { headline?: string; lines?: { label: string; price: string }[]; total?: string; note?: string };
   ad: { audioUrl: string; script: string; duration: number | null } | null;
+  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string }[] } | null;
   station: {
     strapline: string; sound: string; coverage: string; towns: string; audienceAge: string; audience: string;
     weeklyReach: string; listeningHours: string; figuresSource: string; sonicLogoUrl: string; salesContact: string;
@@ -156,6 +158,62 @@ export default function PitchPage({ params }: { params: Promise<{ token: string 
                 <pre className={cn("mx-auto mt-4 max-h-64 max-w-2xl overflow-y-auto whitespace-pre-wrap rounded-2xl border border-border bg-bg-card px-6 py-4 text-left font-sans text-sm leading-relaxed text-text-secondary print:block print:max-h-none", !showScript && "hidden")}>{ad.script}</pre>
               </div>
             )}
+          </div>
+        ),
+      });
+    }
+
+    if (data.social && (data.social.cardUrl || data.social.posts.length > 0)) {
+      const so = data.social;
+      out.push({
+        key: "social",
+        body: (
+          <div>
+            <Eyebrow>Hear it, then see it</Eyebrow>
+            <h2 className="font-heading text-3xl font-bold text-text sm:text-5xl">The same idea on social</h2>
+            <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
+              <div>
+                {so.clipUrl && (
+                  <video src={so.clipUrl} poster={so.cardUrl || undefined} controls playsInline preload="none" className="w-full rounded-2xl border border-border print:hidden" />
+                )}
+                {so.cardUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={so.cardUrl} alt={so.line} className={cn("w-full rounded-2xl border border-border", so.clipUrl && "hidden print:block")} />
+                )}
+              </div>
+              <div className="space-y-4">
+                {so.posts.map((p, k) => (
+                  <div key={k} className="rounded-2xl border border-border bg-bg-card px-5 py-4">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-accent">{p.where === "station" ? `On ${station}'s pages` : "On your own pages"}</p>
+                    <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-base leading-relaxed text-text-secondary">{p.caption}</p>
+                  </div>
+                ))}
+                <div className="flex items-baseline justify-between gap-6 rounded-2xl border border-accent/50 bg-accent/5 px-5 py-4">
+                  <p className="text-base text-text">Your social ads made for you, on your pages and ours</p>
+                  <p className="shrink-0 font-mono text-xl font-bold text-accent">X per month</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ),
+      });
+      out.push({
+        key: "why-both",
+        body: (
+          <div>
+            <Eyebrow>Why both</Eyebrow>
+            <h2 className="font-heading text-3xl font-bold text-text sm:text-5xl">One message, heard and seen</h2>
+            <div className="mt-8 space-y-4">
+              {JOINED_UP_RESEARCH.map((r) => (
+                <div key={r.url} className="flex flex-col gap-2 rounded-2xl border border-border bg-bg-card px-6 py-5 sm:flex-row sm:gap-6">
+                  <p className="shrink-0 font-heading text-3xl font-bold text-accent sm:w-48">{r.figure}</p>
+                  <div>
+                    <p className="text-lg leading-snug text-text">{r.finding}</p>
+                    <a href={r.url} target="_blank" rel="noreferrer" className="mt-1 block text-sm text-text-muted underline-offset-4 hover:underline">Source: {r.source}</a>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         ),
       });

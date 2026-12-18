@@ -40,7 +40,35 @@ export async function GET(request: NextRequest) {
         ? "audio/wav"
         : ext === "ogg"
           ? "audio/ogg"
-          : "audio/mpeg";
+          : ext === "mp4"
+            ? "video/mp4"
+            : ext === "png"
+              ? "image/png"
+              : "audio/mpeg";
+
+    // Video players (Safari and iPad above all) ask for the file in pieces.
+    const total = buffer.length;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? parseInt(range[1], 10) : Math.max(0, total - parseInt(range[2], 10));
+      const end = range[1] && range[2] ? Math.min(parseInt(range[2], 10), total - 1) : total - 1;
+      if (start >= total || start > end) {
+        return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${total}` } });
+      }
+      const part = new Uint8Array(buffer.subarray(start, end + 1));
+      return new Response(part, {
+        status: 206,
+        headers: {
+          "Content-Type": contentType,
+          "Content-Length": String(part.length),
+          "Content-Range": `bytes ${start}-${end}/${total}`,
+          "Cache-Control": "public, max-age=3600",
+          "Accept-Ranges": "bytes",
+          "Access-Control-Allow-Origin": "*",
+          "X-Audio-Store": store,
+        },
+      });
+    }
 
     return new Response(buffer, {
       headers: {

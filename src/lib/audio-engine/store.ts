@@ -44,6 +44,8 @@ function ensureBucket(): Promise<void> {
 }
 
 function contentType(filename: string): string {
+  if (filename.endsWith(".mp4")) return "video/mp4";
+  if (filename.endsWith(".png")) return "image/png";
   return filename.endsWith(".wav") ? "audio/wav" : filename.endsWith(".ogg") ? "audio/ogg" : "audio/mpeg";
 }
 

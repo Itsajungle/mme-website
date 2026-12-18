@@ -3,6 +3,8 @@
 // The same pitch as a PowerPoint file, for reps who present from their own deck.
 // Built in the browser. The spec ad and the station's jingle are embedded, so they play from the slide.
 
+import { JOINED_UP_RESEARCH } from "@/lib/sales-portal/research";
+
 export interface PitchDeckData {
   stationName: string;
   prospectName: string;
@@ -10,6 +12,7 @@ export interface PitchDeckData {
   date: string;
   package: { headline?: string; lines?: { label: string; price: string }[]; total?: string; note?: string };
   ad: { audioUrl: string; script: string; duration: number | null } | null;
+  social?: { line: string; cardUrl: string; clipUrl: string; posts: { where: string; caption: string }[] } | null;
   station: {
     strapline: string; sound: string; coverage: string; towns: string; audienceAge: string; audience: string;
     weeklyReach: string; listeningHours: string; figuresSource: string; sonicLogoUrl: string; salesContact: string;
@@ -43,8 +46,17 @@ async function audioData(url: string): Promise<string | null> {
   }
 }
 
+async function imageData(url: string): Promise<string | null> {
+  const audio = await audioData(url);
+  return audio ? audio.replace(/^audio\/mp3;/, "image/png;") : null;
+}
+
 /** Build the deck. `loadAudio` turns an audio address into embedded data; the browser version is the default. */
-export async function buildPitchPptx(d: PitchDeckData, loadAudio: (url: string) => Promise<string | null> = audioData) {
+export async function buildPitchPptx(
+  d: PitchDeckData,
+  loadAudio: (url: string) => Promise<string | null> = audioData,
+  loadImage: (url: string) => Promise<string | null> = imageData
+) {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 inches
@@ -129,6 +141,41 @@ export async function buildPitchPptx(d: PitchDeckData, loadAudio: (url: string) 
     }
     slide.addText(`${d.ad.duration ? `${d.ad.duration} seconds, made` : "Made"} for ${d.prospectName}.`, { x: 0.9, y: 5.85, w: W - 1.8, h: 0.4, fontFace: FONT, fontSize: 12, color: MUTED, align: "center" });
     if (d.ad.script) slide.addNotes(d.ad.script);
+  }
+
+  // The same idea on social, and the research behind doing both
+  if (d.social && (d.social.cardUrl || d.social.posts.length > 0)) {
+    const slide = pptx.addSlide();
+    slide.background = { color: BG };
+    eyebrow(slide, "Hear it, then see it");
+    heading(slide, "The same idea on social");
+    const img = d.social.cardUrl ? await loadImage(d.social.cardUrl) : null;
+    if (img) slide.addImage({ data: img, x: 0.9, y: 2.5, w: 3.9, h: 3.9 });
+    const x = img ? 5.2 : 0.9;
+    const w = W - 0.9 - x;
+    const posts = d.social.posts.slice(0, 2);
+    posts.forEach((p, k) => {
+      const y = 2.5 + k * 1.75;
+      slide.addShape(pptx.ShapeType.roundRect, { x, y, w, h: 1.6, fill: { color: CARD }, line: { color: LINE, width: 1 }, rectRadius: 0.12 });
+      slide.addText((p.where === "station" ? `On ${station}'s pages` : "On your own pages").toUpperCase(), { x: x + 0.25, y: y + 0.12, w: w - 0.5, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: ACCENT, charSpacing: 2 });
+      slide.addText(p.caption.slice(0, 380), { x: x + 0.25, y: y + 0.42, w: w - 0.5, h: 1.1, fontFace: FONT, fontSize: 11, color: SOFT, valign: "top", fit: "shrink" });
+    });
+    const py = 2.5 + posts.length * 1.75;
+    slide.addShape(pptx.ShapeType.roundRect, { x, y: py, w, h: 0.75, fill: { color: "0F2A22" }, line: { color: ACCENT, width: 1.5 }, rectRadius: 0.1 });
+    slide.addText("Your social ads made for you, on your pages and ours", { x: x + 0.25, y: py, w: w - 3.1, h: 0.75, fontFace: FONT, fontSize: 13, color: TEXT, valign: "middle", fit: "shrink" });
+    slide.addText("X per month", { x: x + w - 2.85, y: py, w: 2.6, h: 0.75, fontFace: FONT, fontSize: 20, bold: true, color: ACCENT, align: "right", valign: "middle" });
+
+    const why = pptx.addSlide();
+    why.background = { color: BG };
+    eyebrow(why, "Why both");
+    heading(why, "One message, heard and seen");
+    JOINED_UP_RESEARCH.forEach((r, k) => {
+      const y = 2.6 + k * 1.45;
+      why.addShape(pptx.ShapeType.roundRect, { x: 0.9, y, w: W - 1.8, h: 1.3, fill: { color: CARD }, line: { color: LINE, width: 1 }, rectRadius: 0.12 });
+      why.addText(r.figure, { x: 1.15, y, w: 2.9, h: 1.3, fontFace: FONT, fontSize: 26, bold: true, color: ACCENT, valign: "middle", fit: "shrink" });
+      why.addText(r.finding, { x: 4.2, y: y + 0.12, w: W - 5.35, h: 0.75, fontFace: FONT, fontSize: 15, color: TEXT, valign: "top", fit: "shrink" });
+      why.addText(`Source: ${r.source}`, { x: 4.2, y: y + 0.88, w: W - 5.35, h: 0.3, fontFace: FONT, fontSize: 10, color: MUTED, hyperlink: { url: r.url } });
+    });
   }
 
   // 5. The plan
