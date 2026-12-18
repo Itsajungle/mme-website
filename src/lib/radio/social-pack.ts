@@ -31,6 +31,7 @@ export interface SocialPost {
   useClip: boolean;
   approved: boolean;
   picture?: string; // what the picture shows
+  search?: string; // words to find a stand-in in the picture libraries
   image_file?: string | null;
   image_source?: "made" | "library" | "card";
 }
@@ -58,9 +59,13 @@ export function cleanBrand(input: unknown): Brand | null {
   if (!input || typeof input !== "object") return null;
   const o = input as Record<string, unknown>;
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const hex = (v: unknown) => {
+    const t = s(v, 9).replace(/^#?/, "#");
+    return HEX.test(t) ? t : "";
+  };
   const brand: Brand = {
-    primary: HEX.test(s(o.primary, 7)) ? s(o.primary, 7) : "",
-    accent: HEX.test(s(o.accent, 7)) ? s(o.accent, 7) : "",
+    primary: hex(o.primary),
+    accent: hex(o.accent),
     look: s(o.look, 400),
     tone: s(o.tone, 400),
     suggested: o.suggested === true,
@@ -85,6 +90,7 @@ RULES FOR THE PICTURES
 - Pictures show the world of the business and the moment in the ad: real places, objects, hands, people seen naturally. British setting.
 - No text, lettering, signs, logos or screens in any picture. Never describe a recognisable real person or a real brand.
 - Follow the brand's picture style if one is given.
+- For each picture also give "search": two to four plain words someone would type into a photo library to find a picture like it, naming the actual thing (for example "fish and chips", "dentist smiling patient"), never an abstract idea.
 
 WRITE FOUR POSTS
 1. where "client", title "Launch post": goes on the advertiser's own pages with the video. Tells followers they are on the radio and gives the offer.
@@ -95,7 +101,8 @@ WRITE FOUR POSTS
 IF NO BRAND GUIDELINES WERE GIVEN, also suggest some that suit this kind of business: "suggestedBrand" with "primary" and "accent" as six-digit hex colours (a strong main colour and a contrasting second colour, never pure black or white), "look" (one sentence on the style of their photographs) and "tone" (one sentence on how they talk). If guidelines were given, set "suggestedBrand" to null.
 
 Return ONLY valid JSON:
-{"line":"the campaign line, 60 characters at most","suggestedBrand":null,"posts":[{"where":"client|station","title":"...","caption":"...","hashtags":["#..."],"useClip":true|false,"picture":"..."}]}`;
+{"line":"the campaign line, 60 characters at most","suggestedBrand":{"primary":"#RRGGBB","accent":"#RRGGBB","look":"...","tone":"..."},"posts":[{"where":"client|station","title":"...","caption":"...","hashtags":["#..."],"useClip":true|false,"picture":"...","search":"..."}]}
+("suggestedBrand" is null when brand guidelines were given.)`;
 
 /** Plan the posts. Returns null when the writer cannot be reached or returns nothing usable. */
 export async function writeSocialPack(b: SocialBrief): Promise<SocialPackDraft | null> {
@@ -149,6 +156,7 @@ export async function writeSocialPack(b: SocialBrief): Promise<SocialPackDraft |
         useClip: p.useClip === true,
         approved: false,
         picture: String(p.picture || "").trim().slice(0, 500),
+        search: String(p.search || "").trim().slice(0, 60),
       }));
     const line = String(json.line || "").trim().slice(0, 110);
     if (posts.length === 0 || !line) return null;
@@ -229,6 +237,7 @@ async function libraryPicture(query: string): Promise<string | null> {
 /** Make the picture for one post and keep it. */
 export async function makePostPicture(input: {
   scene: string;
+  search: string;
   sector: string;
   line: string;
   business: string;
@@ -242,7 +251,7 @@ export async function makePostPicture(input: {
     let photo = await madePicture(input.scene, input.brand.look);
     if (!photo) {
       source = "library";
-      photo = await libraryPicture(input.sector || input.business);
+      photo = (await libraryPicture(input.search)) || (await libraryPicture(input.sector || input.business));
     }
     const primary = HEX.test(input.brand.primary) ? input.brand.primary : "#0B1220";
     const accent = HEX.test(input.brand.accent) ? input.brand.accent : "#00E08A";

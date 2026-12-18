@@ -126,7 +126,7 @@ export async function POST(request: Request) {
     }
 
     const pictures = await Promise.all(
-      draft.posts.map((p) => makePostPicture({ scene: p.picture || "", sector, line: draft.line, business, station: stationName, brand }))
+      draft.posts.map((p) => makePostPicture({ scene: p.picture || "", search: p.search || "", sector, line: draft.line, business, station: stationName, brand }))
     );
     const posts: SocialPost[] = draft.posts.map((p, i) => ({ ...p, image_file: pictures[i].file, image_source: pictures[i].source }));
 
