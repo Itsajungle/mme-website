@@ -1,6 +1,6 @@
 "use client";
 
-// The Desk: the one screen a sales rep uses. They say what they need, and the pack arrives here.
+// Clive: the one screen a sales rep uses. They say what they need, and the pack arrives here.
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Clock, Film, Loader2, Mic, Presentation } from "lucide-react";
@@ -130,14 +130,14 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
         body: JSON.stringify({ token, messages, lastJobId: lastJob && lastJob.kind === "job" ? lastJob.id : undefined }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "The Desk could not answer just now. Try again.");
+      if (!r.ok) throw new Error(d.error || "Clive could not answer just now. Try again.");
       setItems((cur) => {
         const out: Item[] = [...cur, { kind: "text", role: "assistant", content: String(d.reply || "") }];
         if (d.job?.id) out.push({ kind: "job", id: d.job.id, promisedAt: d.job.promisedAt, status: "in-production" });
         return out;
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "The Desk could not answer just now. Try again.");
+      setErr(e instanceof Error ? e.message : "Clive could not answer just now. Try again.");
     }
     setBusy(false);
   }, [draft, busy, items, token]);
@@ -149,14 +149,15 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-bg px-4 py-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-accent"><Mic size={18} /></div>
         <div>
-          <p className="text-base font-semibold leading-tight">The Desk</p>
+          <p className="text-base font-semibold leading-tight">Clive</p>
           <p className="text-xs text-text-muted">{station ? `Commercial production assistant · ${station}` : "Commercial production assistant"}</p>
         </div>
       </header>
 
       <main className="flex-1 space-y-3 px-4 py-4">
+        <p className="pb-1 text-center text-[11px] uppercase tracking-widest text-text-muted">Creative-Led Ideas, Voiced and Engineered</p>
         <div className="max-w-[85%] rounded-2xl bg-bg-card px-4 py-2.5 text-sm leading-relaxed text-text">
-          Hello, this is the Desk{station ? ` for ${station}` : ""}. Tell me who you&apos;re seeing and what they want to promote, and I&apos;ll get a demo ad, social posts and a pitch deck made for you.
+          Hello, I&apos;m Clive{station ? `, the commercial production assistant for ${station}` : ", your commercial production assistant"}. Tell me who you&apos;re seeing and what they want to promote, and I&apos;ll get a demo ad, social posts and a pitch deck made for you.
         </div>
         {items.map((i, k) =>
           i.kind === "text" ? (
@@ -169,7 +170,7 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
             <p key={k} className="flex items-center justify-center gap-2 py-1 text-xs text-text-muted"><Clock size={13} /> In production · ready by {clock(i.promisedAt)}</p>
           )
         )}
-        {busy && <p className="flex items-center gap-2 text-xs text-text-muted"><Loader2 size={13} className="animate-spin" /> The Desk is replying…</p>}
+        {busy && <p className="flex items-center gap-2 text-xs text-text-muted"><Loader2 size={13} className="animate-spin" /> Clive is replying…</p>}
         {err && <p className="text-xs text-red-400">{err}</p>}
         <div ref={end} />
       </main>
