@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 
-const HIDE_SHELL_PREFIXES = ["/dashboard", "/login", "/portal", "/pitch"];
+const HIDE_SHELL_PREFIXES = ["/dashboard", "/login", "/portal", "/pitch", "/desk"];
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
