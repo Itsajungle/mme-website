@@ -89,9 +89,9 @@ export async function produceSpot(o: {
 
   const voiceStart = sfx ? 1.5 : 0.8;
   const voiceEnd = voiceStart + voice.duration;
-  const logoStart = voiceEnd + 0.15;
   const logoLength = logo ? Math.max(1, logo.duration || 4) : 0;
-  const total = logo ? Math.max(o.duration, logoStart + logoLength + 0.2) : Math.max(o.duration, voiceEnd + 1.2);
+  const logoStart = logo ? Math.max(voiceEnd + 0.15, o.duration - logoLength - 0.1) : voiceEnd + 0.15;
+  const total = logo ? Math.max(o.duration, logoStart + logoLength + 0.1) : Math.max(o.duration, voiceEnd + 1.2);
 
   const clips: RenderClip[] = [
     { audioUrl: voice.url, track: "voice-1", role: "voice", start: voiceStart, offset: 0, duration: voice.duration, gain: 1, fadeIn: 0, fadeOut: 0.05 },

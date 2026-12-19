@@ -115,9 +115,9 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
     }
     // 19 Dec 2026: when the ad closes on the brand's own ident, the words must leave room for it inside the slot.
     const identSeconds = Math.min(8, Math.max(0, Number(closingIdentSeconds) || 0));
-    const room = identSeconds ? Math.max(0.5, (Number(durationStr) - identSeconds - 1.2) / Number(durationStr)) : 1;
+    const room = identSeconds ? Math.max(0.5, (Number(durationStr) - identSeconds - 1.05) / (Number(durationStr) - 1.4)) : 1;
     const target = identSeconds
-      ? { min: Math.max(8, Math.round(baseTarget.min * room) - 2), max: Math.max(12, Math.round(baseTarget.max * room)), label: baseTarget.label }
+      ? { min: Math.max(8, Math.round(baseTarget.min * room)), max: Math.max(12, Math.round(baseTarget.max * room)), label: baseTarget.label }
       : baseTarget;
 
     const locationText = locations?.length
