@@ -1,6 +1,6 @@
 "use client";
 
-// Cora: the one screen a sales rep uses. They say what they need, and the pack arrives here.
+// Ciara: the one screen a sales rep uses. They say what they need, and the pack arrives here.
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Clock, Film, Loader2, Mic, Presentation } from "lucide-react";
@@ -113,6 +113,8 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
     return () => clearInterval(t);
   }, [pending, token]);
 
+  // The client this chat is about, so the assistant keeps their sheet in mind from one message to the next.
+  const clientOf = () => { try { return window.localStorage.getItem(storeKey + "-client") || ""; } catch { return ""; } };
   const send = useCallback(async () => {
     const text = draft.trim();
     if (!text || busy) return;
@@ -127,17 +129,18 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
       const r = await fetch("/api/desk/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, messages, lastJobId: lastJob && lastJob.kind === "job" ? lastJob.id : undefined }),
+        body: JSON.stringify({ token, messages, lastJobId: lastJob && lastJob.kind === "job" ? lastJob.id : undefined, clientId: clientOf() || undefined }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "Cora could not answer just now. Try again.");
+      if (!r.ok) throw new Error(d.error || "Ciara could not answer just now. Try again.");
+      try { window.localStorage.setItem(storeKey + "-client", typeof d.clientId === "string" ? d.clientId : ""); } catch { /* not kept on this phone */ }
       setItems((cur) => {
         const out: Item[] = [...cur, { kind: "text", role: "assistant", content: String(d.reply || "") }];
         if (d.job?.id) out.push({ kind: "job", id: d.job.id, promisedAt: d.job.promisedAt, status: "in-production" });
         return out;
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Cora could not answer just now. Try again.");
+      setErr(e instanceof Error ? e.message : "Ciara could not answer just now. Try again.");
     }
     setBusy(false);
   }, [draft, busy, items, token]);
@@ -149,15 +152,15 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-bg px-4 py-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-accent"><Mic size={18} /></div>
         <div>
-          <p className="text-base font-semibold leading-tight">Cora</p>
+          <p className="text-base font-semibold leading-tight">Ciara</p>
           <p className="text-xs text-text-muted">{station ? `Commercial production assistant · ${station}` : "Commercial production assistant"}</p>
         </div>
       </header>
 
       <main className="flex-1 space-y-3 px-4 py-4">
-        <p className="pb-1 text-center text-[11px] uppercase tracking-widest text-text-muted">Creative Output for Radio Advertising</p>
+        <p className="pb-1 text-center text-[11px] uppercase tracking-widest text-text-muted">Creative Ideas, Audio and Radio Advertising</p>
         <div className="max-w-[85%] rounded-2xl bg-bg-card px-4 py-2.5 text-sm leading-relaxed text-text">
-          Hello, I&apos;m Cora{station ? `, the commercial production assistant for ${station}` : ", your commercial production assistant"}. Tell me who you&apos;re seeing and what they want to promote, and I&apos;ll get a demo ad, social posts and a pitch deck made for you.
+          Hello, I&apos;m Ciara{station ? `, the commercial production assistant for ${station}` : ", your commercial production assistant"}. Tell me who you&apos;re seeing and what they want to promote, and I&apos;ll get a demo ad, social posts and a pitch deck made for you.
         </div>
         {items.map((i, k) =>
           i.kind === "text" ? (
@@ -170,7 +173,7 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
             <p key={k} className="flex items-center justify-center gap-2 py-1 text-xs text-text-muted"><Clock size={13} /> In production · ready by {clock(i.promisedAt)}</p>
           )
         )}
-        {busy && <p className="flex items-center gap-2 text-xs text-text-muted"><Loader2 size={13} className="animate-spin" /> Cora is replying…</p>}
+        {busy && <p className="flex items-center gap-2 text-xs text-text-muted"><Loader2 size={13} className="animate-spin" /> Ciara is replying…</p>}
         {err && <p className="text-xs text-red-400">{err}</p>}
         <div ref={end} />
       </main>

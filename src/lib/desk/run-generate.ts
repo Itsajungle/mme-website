@@ -204,9 +204,15 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
     // Step 4: Select voice based on tone
     const roster = (uk ? UK_VOICE_ROSTER : VOICE_ROSTER) as { id: string; name: string; gender: string }[];
     const chosenVoice = body.voiceId ? roster.find((v) => v.id === body.voiceId) : undefined;
-    const voice = (chosenVoice ?? selectVoice(body.tone, uk)) as (typeof VOICE_ROSTER)[number];
-    const musicStyle = selectMusicGenre(body.tone, body.businessType);
-    const sfxSpots = selectSfxSpots(body.businessType);
+    // A client sheet may ask for a voice of one gender, a music style and its own effects.
+    const wants = body as GenerateRequest & { musicStyle?: string; sfx?: string[]; voiceGender?: string };
+    const g = wants.voiceGender === "female" || wants.voiceGender === "male" ? wants.voiceGender[0] : "";
+    const ofGender = g ? roster.filter((v) => String(v.gender).toLowerCase().startsWith(g)) : [];
+    const byTone = selectVoice(body.tone, uk);
+    const sheetVoice = ofGender.length ? (ofGender.find((v) => v.id === byTone.id) ?? ofGender[Math.floor(Math.random() * ofGender.length)]) : undefined;
+    const voice = (chosenVoice ?? sheetVoice ?? byTone) as (typeof VOICE_ROSTER)[number];
+    const musicStyle = wants.musicStyle?.trim() || selectMusicGenre(body.tone, body.businessType);
+    const sfxSpots = wants.sfx?.length ? wants.sfx.slice(0, 2) : selectSfxSpots(body.businessType);
 
     // For HYBRID mode: return script only, no audio
     if (body.mode === "hybrid") {

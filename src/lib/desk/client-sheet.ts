@@ -1,0 +1,203 @@
+// The client sheet: what the assistant knows about an advertiser, kept once and reused for every ad.
+// Its sections are Peter Stone's Audio Briefing Form. Research fills what it can from the client's own
+// website and what the rep said; the rep confirms it before any of it is used in an ad.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { randomUUID } from "crypto";
+
+export const FORM_FIELDS = {
+  description: "What the business is and sells, in a sentence or two",
+  locations: "Where they trade",
+  tone_of_voice: "How they want to come over, in brief",
+  existing_sound: "Any existing jingle, sonic logo, brand voice, music or strapline they already use",
+  mandatory_inclusions: "Things an ad must include (website, phone number, strapline, legal line)",
+  role_of_advertising: "What advertising is for: awareness, shifting image, sales, loyalty",
+  other_advertising: "Other advertising or communication the brand uses now",
+  market_position: "The position the brand holds in its market",
+  competitors: "Closest competitors and how this business differs",
+  current_customers: "Who buys from them now",
+  want_to_reach: "Who they would like to appeal to",
+  audience_in_real_terms: "The people in real terms, not demographics: how they feel, what they like, what motivates them",
+  why_not_buying: "Why those people do not buy now",
+  right_moment: "When those people are in the right frame of mind to buy",
+  seasonality: "Where the market lives, the purchase cycle and any seasonality",
+  the_challenge: "How they want the product or service to be seen",
+  unique_qualities: "The unique qualities that will help meet the challenge",
+} as const;
+export type FormKey = keyof typeof FORM_FIELDS;
+
+export interface Sound {
+  tone: "friendly" | "urgent" | "professional" | "humorous" | "emotional";
+  voice_gender: "female" | "male" | "either";
+  voice_style: string;
+  music_style: string;
+  sfx: string[];
+  ad_style: "one" | "two";
+  reasoning: string;
+}
+export interface ClientSheet {
+  station_id: string; prospect_id: string; business: string; website: string | null;
+  form: Partial<Record<FormKey, string>>; sound: Sound | null; gaps: string[];
+  status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
+}
+
+function store() {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) return null;
+  return { base, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" } };
+}
+const TONES = ["friendly", "urgent", "professional", "humorous", "emotional"] as const;
+const s = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+export async function loadSheet(stationId: string, prospectId: string): Promise<ClientSheet | null> {
+  const st = store();
+  if (!st || !/^[a-zA-Z0-9-]{1,60}$/.test(prospectId)) return null;
+  const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}&limit=1`, { headers: st.headers, cache: "no-store" });
+  return r.ok ? ((await r.json())[0] as ClientSheet | undefined) ?? null : null;
+}
+
+/** Businesses this station already has on record whose name matches. */
+export async function findClients(stationId: string, name: string): Promise<{ prospect_id: string; name: string; sector: string | null; location: string | null; is_client: boolean; sheet: ClientSheet | null }[]> {
+  const st = store();
+  const q = name.replace(/[^\p{L}\p{N} '&.-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!st || q.length < 2) return [];
+  const words = q.split(" ").filter((w) => w.length > 1 && !/^(the|and|ltd|limited|co)$/i.test(w)).slice(0, 4);
+  if (!words.length) return [];
+  const filter = words.map((w) => `name.ilike.*${encodeURIComponent(w.replace(/[.&']/g, "_"))}*`).join(",");
+  const r = await fetch(`${st.base}/rest/v1/radio_prospects?station_id=eq.${encodeURIComponent(stationId)}&and=(${filter})&select=id,name,sector,location,is_client&limit=5`, { headers: st.headers, cache: "no-store" });
+  const rows = r.ok ? ((await r.json()) as { id: string; name: string; sector: string | null; location: string | null; is_client: boolean | null }[]) : [];
+  return Promise.all(rows.map(async (p) => ({ prospect_id: p.id, name: p.name, sector: p.sector, location: p.location, is_client: p.is_client === true, sheet: await loadSheet(stationId, p.id) })));
+}
+
+/** The visible words of a public web page. Refuses anything that is not an ordinary public site. */
+async function readWebsite(raw: string): Promise<{ url: string; text: string } | null> {
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  const host = u.hostname.toLowerCase();
+  if (!/^https?:$/.test(u.protocol) || !host.includes(".") || /^(localhost|.*\.(local|internal|lan|home|test))$/.test(host) || /^[\d.]+$/.test(host) || host.includes(":") || u.port) return null;
+  const grab = async (url: string): Promise<string> => {
+    try {
+      const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; station-research/1.0)", Accept: "text/html" } });
+      if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) return "";
+      const html = (await res.text()).slice(0, 400000);
+      return html.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
+    } catch { return ""; }
+  };
+  const home = await grab(u.origin + (u.pathname === "/" ? "" : u.pathname));
+  if (!home) return null;
+  const about = await grab(u.origin + "/about");
+  return { url: u.origin, text: (home.slice(0, 9000) + (about && about !== home ? "\n\nABOUT PAGE:\n" + about.slice(0, 5000) : "")).slice(0, 14000) };
+}
+
+export interface ResearchInput { stationId: string; stationName: string; area: string; business: string; sector: string; location: string; website: string; repNotes: string; existingSound: string; prospectId?: string }
+export interface ResearchResult { sheet: ClientSheet; websiteRead: boolean; found: string[] }
+
+/** Research a new client and save a draft sheet with a proposed sound. Nothing here is used in an ad until the rep confirms it. */
+export async function researchClient(inp: ResearchInput): Promise<ResearchResult | { error: string }> {
+  const st = store(), key = process.env.ANTHROPIC_API_KEY;
+  if (!st || !key) return { error: "Research is not available at the moment." };
+  const site = inp.website ? await readWebsite(inp.website) : null;
+  const fields = Object.entries(FORM_FIELDS).map(([k, d]) => `  "${k}": "${d}"`).join(",\n");
+  const system = `You prepare a radio station's creative brief for a new advertiser. You are given what the sales rep said and, if there is one, the words from the advertiser's own website.
+
+Reply with JSON only, in this shape:
+{
+ "form": {
+${fields}
+ },
+ "found": ["three to five short plain statements of what you learned about the business, each one supported by the material"],
+ "sound": {
+  "tone": "friendly | urgent | professional | humorous | emotional",
+  "voice_gender": "female | male | either",
+  "voice_style": "a few words: age feel, warmth, pace, accent only if the material supports it",
+  "music_style": "a few words for a music bed, no artist or song names",
+  "sfx": ["up to two sound effects that belong to this business, or none"],
+  "ad_style": "one (a single voice) | two (a short scene between characters)",
+  "reasoning": "two or three sentences: why this sound suits this business, its customers and its competition"
+ },
+ "gaps": ["up to three short questions for the rep, only for things that matter to the ad and that you could not find"]
+}
+
+RULES
+- FORM: fill a field only from the rep's words or the website. If the material does not say, use an empty string. Never invent names, prices, dates, awards, claims, competitors or statistics.
+- existing_sound: only what the rep said or the site states. If the rep said there is none, write "None yet".
+- SOUND is your professional recommendation, not a fact. Base it on what kind of business this is, who buys from it and how its market usually advertises. If the business already has a jingle, voice or strapline, build on it and say so.
+- A scene between characters suits everyday, relatable purchases; a single voice suits trust, expertise and anything serious.
+- British English. No dashes used as punctuation. Never mention software, AI or any tool.`;
+  const user = JSON.stringify({ business: inp.business, kind_of_business: inp.sector, where: inp.location, station: inp.stationName, station_area: inp.area,
+    rep_said: inp.repNotes, existing_jingle_or_voice: inp.existingSound || "not said", website: site ? site.url : "none given or not readable", website_words: site ? site.text : "" });
+  let out: Record<string, unknown>;
+  try {
+    const client = new Anthropic({ apiKey: key });
+    const res = await client.messages.create({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6", max_tokens: 2200, system, messages: [{ role: "user", content: user }] });
+    const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
+    out = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  } catch (e) {
+    console.error("[desk] research", e);
+    return { error: "The research did not come back. Try again in a moment." };
+  }
+  const rawForm = (out.form ?? {}) as Record<string, unknown>, form: Partial<Record<FormKey, string>> = {};
+  for (const k of Object.keys(FORM_FIELDS) as FormKey[]) { const v = s(rawForm[k], 700); if (v) form[k] = v; }
+  if (inp.existingSound && !form.existing_sound) form.existing_sound = s(inp.existingSound, 400);
+  const rs = (out.sound ?? {}) as Record<string, unknown>;
+  const sound: Sound = {
+    tone: (TONES as readonly string[]).includes(String(rs.tone)) ? (rs.tone as Sound["tone"]) : "friendly",
+    voice_gender: rs.voice_gender === "female" || rs.voice_gender === "male" ? rs.voice_gender : "either",
+    voice_style: s(rs.voice_style, 160), music_style: s(rs.music_style, 160),
+    sfx: (Array.isArray(rs.sfx) ? rs.sfx : []).map((x) => s(x, 60)).filter(Boolean).slice(0, 2),
+    ad_style: rs.ad_style === "one" ? "one" : "two", reasoning: s(rs.reasoning, 700),
+  };
+  const gaps = (Array.isArray(out.gaps) ? out.gaps : []).map((x) => s(x, 200)).filter(Boolean).slice(0, 3);
+  const found = (Array.isArray(out.found) ? out.found : []).map((x) => s(x, 220)).filter(Boolean).slice(0, 5);
+
+  const prospectId = inp.prospectId || `d-${randomUUID().slice(0, 8)}`;
+  if (!inp.prospectId) {
+    const pr = await fetch(`${st.base}/rest/v1/radio_prospects?on_conflict=station_id,id`, {
+      method: "POST", headers: { ...st.headers, Prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify({ station_id: inp.stationId, id: prospectId, name: inp.business.slice(0, 120), sector: inp.sector.slice(0, 60) || null, pipeline_stage: "first-contact", temperature: "warm",
+        location: inp.location.slice(0, 160) || null, website: site?.url ?? null, notes: "Brief taken by the production assistant.", updated_at: new Date().toISOString() }),
+    });
+    if (!pr.ok) { console.error("[desk] prospect", pr.status, (await pr.text()).slice(0, 200)); return { error: "The client could not be saved. Try again in a moment." }; }
+  }
+  const row = { station_id: inp.stationId, prospect_id: prospectId, business: inp.business.slice(0, 120), website: site?.url ?? null, form, sound, gaps, status: "draft", updated_at: new Date().toISOString() };
+  const sr = await fetch(`${st.base}/rest/v1/radio_client_sheets?on_conflict=station_id,prospect_id`, { method: "POST", headers: { ...st.headers, Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
+  const saved = sr.ok ? ((await sr.json())[0] as ClientSheet | undefined) : undefined;
+  if (!saved) { console.error("[desk] sheet", sr.status); return { error: "The client sheet could not be saved. Try again in a moment." }; }
+  return { sheet: saved, websiteRead: !!site, found };
+}
+
+/** The rep has agreed the sheet (with any corrections). From here it can shape ads. */
+export async function confirmSheet(stationId: string, prospectId: string, corrections: string): Promise<ClientSheet | null> {
+  const st = store(), cur = await loadSheet(stationId, prospectId);
+  if (!st || !cur) return null;
+  const note = s(corrections, 1200);
+  const merged = [cur.corrections, note].filter(Boolean).join(" | ").slice(-2000) || null;
+  const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, {
+    method: "PATCH", headers: { ...st.headers, Prefer: "return=representation" }, body: JSON.stringify({ status: "confirmed", corrections: merged, updated_at: new Date().toISOString() }) });
+  return r.ok ? ((await r.json())[0] as ClientSheet | undefined) ?? null : null;
+}
+
+export async function countAd(stationId: string, prospectId: string): Promise<void> {
+  const st = store(), cur = await loadSheet(stationId, prospectId);
+  if (!st || !cur) return;
+  await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify({ ads_made: (cur.ads_made || 0) + 1, updated_at: new Date().toISOString() }) }).catch(() => null);
+}
+
+/** The sheet in a few lines, for the assistant to read or to hand to the writer. */
+export function sheetSummary(sh: ClientSheet, forWriter = false): string {
+  const f = sh.form, line = (label: string, v?: string) => (v ? `${label}: ${v}` : "");
+  const out = [
+    line("What they are", f.description), line("Where", f.locations), line("How they want to come over", f.tone_of_voice),
+    line("Existing jingle, voice or strapline", f.existing_sound), line("Must include", f.mandatory_inclusions),
+    line("Who buys now", f.current_customers), line("Who they want to reach", f.want_to_reach), line("Those people in real terms", f.audience_in_real_terms),
+    line("Why they do not buy now", f.why_not_buying), line("When they are ready to buy", f.right_moment), line("Seasonality", f.seasonality),
+    line("How they want to be seen", f.the_challenge), line("What makes them different", f.unique_qualities), line("Competitors", f.competitors),
+    line("Rep's corrections (these override anything above)", sh.corrections ?? undefined),
+  ].filter(Boolean);
+  if (sh.sound) {
+    out.push(forWriter
+      ? `Agreed sound: ${sh.sound.tone} tone; ${sh.sound.voice_style || "voice to suit"}; music ${sh.sound.music_style || "to suit"}.`
+      : `Proposed sound: ${sh.sound.tone} tone, ${sh.sound.voice_gender === "either" ? "" : sh.sound.voice_gender + " "}voice (${sh.sound.voice_style}), music: ${sh.sound.music_style}${sh.sound.sfx.length ? ", effects: " + sh.sound.sfx.join(" and ") : ""}, ${sh.sound.ad_style === "two" ? "a short scene between characters" : "a single voice"}. Why: ${sh.sound.reasoning}`);
+  }
+  return out.join("\n");
+}

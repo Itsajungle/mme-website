@@ -4,6 +4,7 @@
 import { randomUUID } from "crypto";
 import { runGenerate } from "@/lib/desk/run-generate";
 import { loadStationProfile } from "@/lib/radio/station-profile";
+import { countAd, loadSheet, sheetSummary } from "@/lib/desk/client-sheet";
 import { cleanBrand, makePostPicture, makeVideo, writeSocialPack, type Brand, type SocialPost } from "@/lib/radio/social-pack";
 
 export interface DeskBrief {
@@ -17,6 +18,7 @@ export interface DeskBrief {
   style: "one" | "two";
   repName: string;
   changeNote?: string;
+  briefType?: string;
   prospectId?: string;
 }
 
@@ -89,17 +91,27 @@ export async function runDeskJob(jobId: string): Promise<void> {
       await patchJob(jobId, { prospect_id: prospectId });
     }
 
-    // 2. The demo ad.
+    // 2. The demo ad. A confirmed client sheet shapes it; an unconfirmed one is not used.
+    const found = brief.prospectId ? await loadSheet(station, prospectId) : null;
+    const sheet = found?.status === "confirmed" ? found : null;
+    const KIND: Record<string, string> = {
+      carry_on: "This continues their current advertising: keep the same style, voice and feel as before.",
+      one_off: "This is a one-off offer or event: lead with it, and keep their established sound.",
+      new_campaign: "This starts a new kind of campaign for them: a fresh idea, still recognisably their sound.",
+    };
     const keyMessage = [
       brief.offer,
+      KIND[brief.briefType || ""] && sheet ? KIND[brief.briefType || ""] : "",
+      sheet ? `WHAT THE STATION KNOWS ABOUT THIS CLIENT (agreed with the rep; use it for tone, audience and angle, and state nothing as a claim that is not here or in the offer):\n${sheetSummary(sheet, true)}` : "",
       brief.location && `Where: ${brief.location}.`,
       brief.audience && `Aimed at: ${brief.audience}.`,
       brief.sound && `How they like to sound: ${brief.sound}.`,
       brief.changeNote && `Change asked for on the last version: ${brief.changeNote}.`,
-    ].filter(Boolean).join(" ").slice(0, 900);
+    ].filter(Boolean).join(" ").slice(0, sheet ? 3000 : 900);
     const gen = await runGenerate({
       advertiserName: brief.business, businessType: brief.sector || "Local business", keyMessage, duration: 30,
       tone: brief.tone, mode: "automated", stationId: station, voices: brief.style === "one" ? "one" : "two",
+      ...(sheet?.sound ? { musicStyle: sheet.sound.music_style, sfx: sheet.sound.sfx, voiceGender: sheet.sound.voice_gender } : {}),
     } as Parameters<typeof runGenerate>[0]);
     const ad = await gen.json().catch(() => ({}));
     if (!gen.ok || !ad?.audioUrl) return fail(String(ad?.error || "The demo ad could not be made"));
@@ -167,6 +179,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
       deckUrl: `/pitch/${token}`,
     };
     await patchJob(jobId, { status: "ready", ready_at: new Date().toISOString(), result, prospect_id: prospectId });
+    if (sheet) await countAd(station, prospectId);
   } catch (e) {
     await fail(e instanceof Error ? e.message : "Something went wrong making the pack");
   }

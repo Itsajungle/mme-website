@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 
-// Cora is the only thing a sales rep sees, so this part of the site carries its own name and icon.
+// Ciara is the only thing a sales rep sees, so this part of the site carries its own name and icon.
 export const metadata: Metadata = {
-  title: { absolute: "Cora" },
+  title: { absolute: "Ciara" },
   description: "Your commercial production assistant.",
-  applicationName: "Cora",
-  appleWebApp: { capable: true, title: "Cora", statusBarStyle: "black-translucent" },
-  openGraph: { title: "Cora", description: "Your commercial production assistant.", type: "website", locale: "en_GB" },
+  applicationName: "Ciara",
+  appleWebApp: { capable: true, title: "Ciara", statusBarStyle: "black-translucent" },
+  openGraph: { title: "Ciara", description: "Your commercial production assistant.", type: "website", locale: "en_GB" },
   robots: { index: false, follow: false },
 };
 
