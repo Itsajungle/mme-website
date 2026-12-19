@@ -265,7 +265,7 @@ Never put music in "under" or "ending".`,
 }
 
 /** Where the sound starts and stops in a clip, in seconds, so a clap or a shout can be placed to the beat. */
-async function soundSpan(url: string): Promise<{ start: number; end: number }> {
+async function soundSpan(url: string): Promise<{ start: number; end: number; top: number }> {
   const file = await resolveAudioUrl(url);
   const pcm = await new Promise<Buffer>((ok, fail) =>
     execFile("ffmpeg", ["-v", "error", "-i", file, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 }, (e, out) => (e ? fail(e) : ok(out as Buffer))));
@@ -273,7 +273,7 @@ async function soundSpan(url: string): Promise<{ start: number; end: number }> {
   for (let i = 0; i + hop * 2 <= pcm.length; i += hop * 2) { let t = 0; for (let k = 0; k < hop; k++) t += Math.abs(pcm.readInt16LE(i + k * 2)); env.push(t / hop); }
   const top = Math.max(1, ...env), on = env.findIndex((v) => v > top * 0.15);
   let off = env.length - 1; while (off > on && env[off] < top * 0.08) off--;
-  return { start: Math.max(0, on * 0.01 - 0.01), end: (off + 1) * 0.01 };
+  return { start: Math.max(0, on * 0.01 - 0.01), end: (off + 1) * 0.01, top };
 }
 
 /**
@@ -287,15 +287,17 @@ async function clapChant(sh: ClientSheet, plan: IdentPlan): Promise<{ url: strin
     generateJingle("A big crowd of football supporters on a stadium terrace shout one word together, once, loud and proud, the way a football chant ends. Shouted, not sung. No instruments, no music, no clapping. The shout comes straight away.", `${name.replace(/[!.]+$/, "")}!`, 5),
   ]);
   const [c, sp] = await Promise.all([soundSpan(clap.url), soundSpan(shout.url)]);
+  // The claps must sit level with the shout: a single clap from the effects engine comes back far quieter.
+  const clapGain = Math.min(40, Math.max(1, (0.85 * sp.top) / c.top));
   const q = 0.42, times: number[] = [];
   let bar = 0.05;
   for (const n of plan.claps) { const gap = n <= 2 ? q : q / 2; for (let k = 0; k < n; k++) times.push(bar + k * gap); bar += Math.max(2 * q, Math.ceil((n * gap) / q) * q); }
   const shoutLen = Math.min(2.2, Math.max(1, sp.end - sp.start)), total = bar + shoutLen + 0.1;
-  const clips: RenderClip[] = times.map((t) => ({ audioUrl: clap.url, track: "claps", role: "sfx", start: t, offset: c.start, duration: Math.min(0.3, Math.max(0.12, c.end - c.start)), gain: 1, fadeIn: 0, fadeOut: 0.06 }));
+  const clips: RenderClip[] = times.map((t) => ({ audioUrl: clap.url, track: "claps", role: "sfx", start: t, offset: c.start, duration: Math.min(0.3, Math.max(0.12, c.end - c.start)), gain: clapGain, fadeIn: 0, fadeOut: 0.06 }));
   clips.push({ audioUrl: shout.url, track: "shout", role: "jingle", start: bar, offset: sp.start, duration: shoutLen, gain: 1, fadeIn: 0, fadeOut: 0.3 });
   const out = await renderStudio({ clips, tracks: [{ id: "claps", gain: 1 }, { id: "shout", gain: 1 }], totalDuration: total, loudness: -16, formats: ["mp3"], name: `${sh.business} chant` });
   if (!out.mp3Url) throw new Error("chant did not render");
-  console.log("[desk] chant", JSON.stringify({ brand: sh.business, claps: plan.claps, clapTimes: times.map((t) => +t.toFixed(2)), shoutAt: +bar.toFixed(2), shoutLen: +shoutLen.toFixed(2), total: +total.toFixed(2) }));
+  console.log("[desk] chant", JSON.stringify({ brand: sh.business, claps: plan.claps, clapGain: +clapGain.toFixed(1), clapTimes: times.map((t) => +t.toFixed(2)), shoutAt: +bar.toFixed(2), shoutLen: +shoutLen.toFixed(2), total: +total.toFixed(2) }));
   return { url: out.mp3Url, duration: total };
 }
 
