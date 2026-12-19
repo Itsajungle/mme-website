@@ -108,6 +108,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
       brief.offer,
       KIND[brief.briefType || ""] && sheet ? KIND[brief.briefType || ""] : "",
       sheet ? `WHAT THE STATION KNOWS ABOUT THIS CLIENT (agreed with the rep; use it for tone, audience and angle, and state nothing as a claim that is not here or in the offer):\n${sheetSummary(sheet, true)}` : "",
+      !sheet && found?.review_note ? `RULING FROM THE HEAD OF PRODUCTION ON THIS BRAND (final: follow it over anything else in this brief): ${found.review_note}` : "",
       brief.location && `Where: ${brief.location}.`,
       brief.audience && `Aimed at: ${brief.audience}.`,
       brief.sound && `How they like to sound: ${brief.sound}.`,

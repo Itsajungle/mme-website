@@ -46,6 +46,7 @@ export interface ClientSheet {
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
   ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
   ident_design?: { form?: string; music?: string; lyrics?: string; under?: string; ending?: string } | null;
+  review_status?: string; review_note?: string | null; review_locked?: boolean; rep_requests?: { at: string; text: string }[];
   ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
 }
 
@@ -353,6 +354,62 @@ export async function restoreIdent(sh: ClientSheet): Promise<{ url: string; dura
   return r.ok ? { url: back.url, duration: Number(back.duration) || 4 } : { error: "The earlier ident could not be put back." };
 }
 
+// ── The head of production's desk (Peter, 19 Dec 2026: "I would be the overarching guidance in case sales folk
+//    gave the wrong branding info"). Demos are never held back; a ruling is final and locks the brand sound. ──
+
+export async function oversightLabel(token: string): Promise<string | null> {
+  const st = store();
+  if (!st || !/^[a-f0-9]{24,64}$/.test(token)) return null;
+  const r = await fetch(`${st.base}/rest/v1/radio_oversight_links?token=eq.${token}&select=label&limit=1`, { headers: st.headers, cache: "no-store" });
+  return r.ok ? ((await r.json())[0]?.label as string | undefined) ?? null : null;
+}
+
+export async function reviewList() {
+  const st = store();
+  if (!st) return [];
+  const [a, b] = await Promise.all([
+    fetch(`${st.base}/rest/v1/radio_client_sheets?select=*&order=updated_at.desc&limit=200`, { headers: st.headers, cache: "no-store" }),
+    fetch(`${st.base}/rest/v1/radio_desk_jobs?status=eq.ready&select=brief,result,created_at&order=created_at.desc&limit=300`, { headers: st.headers, cache: "no-store" }),
+  ]);
+  const sheets = a.ok ? ((await a.json()) as ClientSheet[]) : [];
+  const jobs = b.ok ? ((await b.json()) as { brief: Record<string, unknown> | null; result: Record<string, unknown> | null; created_at: string }[]) : [];
+  const last = new Map<string, (typeof jobs)[number]>();
+  for (const j of jobs) { const id = String(j.brief?.prospectId ?? ""); if (id && !last.has(id)) last.set(id, j); }
+  return sheets.filter((sh) => sh.ident_url || sh.status === "confirmed").map((sh) => {
+    const j = last.get(sh.prospect_id);
+    return {
+      station_id: sh.station_id, prospect_id: sh.prospect_id, business: sh.business, website: sh.website, status: sh.status, ads_made: sh.ads_made,
+      summary: Object.keys(sh.form ?? {}).length ? sheetSummary({ ...sh, review_note: null }) : "",
+      ident_url: sh.ident_url, ident_source: sh.ident_source, ident_form: sh.ident_design?.form ?? null, previous: (sh.ident_previous ?? []).length,
+      review_status: sh.review_status ?? "new", review_note: sh.review_note ?? null, review_locked: sh.review_locked === true, rep_requests: sh.rep_requests ?? [],
+      last_ad: j ? { audioUrl: (j.result?.audioUrl as string) ?? null, deckUrl: (j.result?.deckUrl as string) ?? null, offer: (j.brief?.offer as string) ?? null, rep: (j.brief?.repName as string) ?? null, at: j.created_at } : null,
+    };
+  });
+}
+
+export async function reviewRule(stationId: string, prospectId: string, action: "approve" | "rule" | "unlock", note: string, identRequest: string): Promise<{ ok: true } | { error: string }> {
+  const st = store(), sh = await loadSheet(stationId, prospectId);
+  if (!st || !sh) return { error: "That client could not be found." };
+  if (action === "rule" && identRequest.trim()) {
+    const made = await changeIdent(sh, identRequest.trim());
+    if ("error" in made) return { error: made.error };
+  }
+  const now = new Date().toISOString();
+  const body = action === "approve" ? { review_status: "approved", reviewed_at: now, rep_requests: [] }
+    : action === "unlock" ? { review_locked: false }
+    : { review_status: "ruled", review_locked: true, reviewed_at: now, rep_requests: [], ...(note.trim() ? { review_note: note.trim() } : {}) };
+  const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
+  return r.ok ? { ok: true } : { error: "That did not save." };
+}
+
+/** A rep asked to change a locked ident: keep the request for the head of production instead of acting on it. */
+export async function noteRepRequest(sh: ClientSheet, text: string): Promise<void> {
+  const st = store();
+  if (!st) return;
+  const list = [...(sh.rep_requests ?? []), { at: new Date().toISOString(), text: text.slice(0, 500) }].slice(-5);
+  await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, { method: "PATCH", headers: st.headers, body: JSON.stringify({ rep_requests: list }) }).catch(() => undefined);
+}
+
 export async function countAd(stationId: string, prospectId: string): Promise<void> {
   const st = store(), cur = await loadSheet(stationId, prospectId);
   if (!st || !cur) return;
@@ -370,6 +427,7 @@ export function sheetSummary(sh: ClientSheet, forWriter = false): string {
     line("Why they do not buy now", f.why_not_buying), line("When they are ready to buy", f.right_moment), line("Seasonality", f.seasonality),
     line("How they want to be seen", f.the_challenge), line("What makes them different", f.unique_qualities), line("Competitors", f.competitors),
     line("Rep's corrections (these override anything above)", sh.corrections ?? undefined),
+    line("RULING FROM THE HEAD OF PRODUCTION (final: it overrides everything above, including the rep)", sh.review_note ?? undefined),
   ].filter(Boolean);
   if (sh.sound) {
     out.push(forWriter

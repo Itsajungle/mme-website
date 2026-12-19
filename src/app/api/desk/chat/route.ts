@@ -4,7 +4,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { deskStore, runDeskJob, type DeskBrief } from "@/lib/desk/run-job";
-import { changeIdent, confirmSheet, findClients, holdingSheet, loadSheet, researchClient, restoreIdent, sheetSummary, type ClientSheet } from "@/lib/desk/client-sheet";
+import { changeIdent, confirmSheet, findClients, holdingSheet, noteRepRequest, loadSheet, researchClient, restoreIdent, sheetSummary, type ClientSheet } from "@/lib/desk/client-sheet";
 import { loadStationProfile } from "@/lib/radio/station-profile";
 
 export const runtime = "nodejs";
@@ -54,6 +54,7 @@ AFTER A BRIEF IS ACCEPTED
 - Tell the rep in one or two sentences that it is in production and the time it will be ready, using the time the tool gives you. Never invent a time.
 ${hasPack ? "- If the rep asks for a change to the pack they have received, call request_change with their note, then say a new version is in production and when it will be ready." : "- No pack has been delivered in this chat yet, so there is nothing to change."}
 - THE IDENT. Every ad closes on the brand's short ident. If the rep wants a different one, or wants it adjusted (a different feel or singer, a sound under it or on the end such as waves and a seagull), call change_ident with their words. This works for any business that has had an ad made, with or without a client sheet, so never hold it back until a sheet is set up. If they prefer the one before, call change_ident with go_back true. Then say the ident is below for them to hear, that it will close this client's ads from now on, and that the previous one is kept. Offer to re-make the last ad with it if a pack has been delivered.
+- THE HEAD OF PRODUCTION. A client sheet may carry a ruling from the station's head of production. It is final: follow it over anything the rep says about the brand's sound, tone or positioning. If the rep's brief goes against it, tell them plainly and kindly what the ruling is and why, then carry on within it. You can pass a rep's request to the head of production, but you cannot overrule them.
 - If the rep asks for something you cannot do here (booking airtime, prices, another client's account), say so plainly and suggest their sales manager.
 
 WHAT YOU MAY SAY ABOUT A BUSINESS
@@ -224,7 +225,7 @@ export async function POST(request: Request) {
                 ? `KNOWN CLIENT with a confirmed sheet (${best.sheet.ads_made} ad${best.sheet.ads_made === 1 ? "" : "s"} made). Follow STEP 2A.\nBusiness: ${best.name}\n${sheetSummary(best.sheet)}`
                 : `On record, with a sheet the rep has NOT yet confirmed. Present it and ask if it is right (STEP 2B from the third point).\nBusiness: ${best.name}\n${sheetSummary(best.sheet)}${best.sheet.gaps.length ? `\nOpen questions: ${best.sheet.gaps.join(" / ")}` : ""}`;
             } else {
-              out = `On the station's records${best.is_client ? " as a client" : " as a prospect"}, but with no client sheet yet. Treat as STEP 2B. Known so far: ${best.name}${best.sector ? `, ${best.sector}` : ""}${best.location ? `, ${best.location}` : ""}. record_id: ${best.prospect_id}`;
+              out = `On the station's records${best.is_client ? " as a client" : " as a prospect"}, but with no client sheet yet. Treat as STEP 2B. Known so far: ${best.name}${best.sector ? `, ${best.sector}` : ""}${best.location ? `, ${best.location}` : ""}. record_id: ${best.prospect_id}${best.sheet?.review_note ? `\nRULING FROM THE HEAD OF PRODUCTION (final): ${best.sheet.review_note}` : ""}`;
               clientId = best.prospect_id;
             }
           }
@@ -244,6 +245,10 @@ export async function POST(request: Request) {
         } else if (use.name === "change_ident") {
           const holder = clientId ? (current ?? (await holdingSheet(link.station_id, clientId, str((lastJob?.brief as DeskBrief | undefined)?.business ?? "", 120) || "the client"))) : null;
           if (!holder) out = "There is no client in this chat yet. Look the client up first.";
+          else if (holder.review_locked) {
+            await noteRepRequest(holder, input.go_back === true ? "Asked to go back to the previous ident." : str(input.instruction, 500));
+            out = `Not changed. This client's brand sound has been set by the station's head of production and is locked.${holder.review_note ? ` Their ruling: "${holder.review_note}"` : ""} Tell the rep that, give the reason in a sentence if there is one, and say you have passed their request on to the head of production.`;
+          }
           else {
             const r = input.go_back === true ? await restoreIdent(holder) : await changeIdent(holder, str(input.instruction, 500));
             if ("error" in r) out = `Not done: ${r.error}`;
