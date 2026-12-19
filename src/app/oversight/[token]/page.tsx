@@ -21,6 +21,8 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   const [filter, setFilter] = useState<"new" | "all">("new");
   const [recording, setRecording] = useState("");
   const [saved, setSaved] = useState("");
+  const [touched, setTouched] = useState<string[]>([]);
+  const [done, setDone] = useState<Record<string, string>>({});
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[] } | null>(null);
 
   async function sendTune(c: Client, blob: Blob, name: string) {
@@ -30,7 +32,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
     fd.append("token", token); fd.append("stationId", c.station_id); fd.append("prospectId", c.prospect_id); fd.append("file", blob, name);
     const r = await fetch("/api/oversight/motif", { method: "POST", body: fd });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) setError(d.error || "The tune did not save."); else setSaved(k);
+    if (!r.ok) setError(d.error || "The tune did not save."); else { setSaved(k); setTouched((p) => (p.includes(k) ? p : [...p, k])); }
     await load(); setBusy("");
   }
 
@@ -68,13 +70,18 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
     const r = await fetch("/api/oversight", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, action, stationId: c.station_id, prospectId: c.prospect_id, note: n.note, ident: remake ? n.note : "" }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) setError(d.error || "That did not save."); else setNotes((p) => ({ ...p, [k]: { note: "", ident: "" } }));
+    if (!r.ok) setError(d.error || "That did not save.");
+    else {
+      setNotes((p) => ({ ...p, [k]: { note: "", ident: "" } }));
+      setDone((p) => ({ ...p, [k]: action === "approve" ? "Approved." : action === "unlock" ? "Unlocked." : remake ? "New ident made. Play it above." : "Ruling saved." }));
+    }
+    setTouched((p) => (p.includes(k) ? p : [...p, k]));
     await load(); setBusy("");
   }
 
   if (error && !clients) return <main className="mx-auto max-w-2xl p-6 text-text">{error}</main>;
   if (!clients) return <main className="mx-auto max-w-2xl p-6 text-text">Loading…</main>;
-  const shown = clients.filter((c) => filter === "all" || c.review_status === "new" || c.rep_requests.length > 0);
+  const shown = clients.filter((c) => filter === "all" || c.review_status === "new" || c.rep_requests.length > 0 || touched.includes(`${c.station_id}/${c.prospect_id}`));
   const waiting = clients.filter((c) => c.review_status === "new").length;
 
   return (
@@ -110,7 +117,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
               <div className="mt-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-medium">Your tune for this brand</p>
                 <p className="mt-0.5 text-xs opacity-70">For the ad that goes to air. Hum or play the ident, a few seconds is enough. It is kept exactly as you recorded it, with the date.</p>
-                {c.motif_url && <div className="mt-2"><audio src={c.motif_url} controls preload="none" className="w-full" /><p className="mt-1 text-xs opacity-70">Recorded {c.motif_at ? new Date(c.motif_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</p></div>}
+                {c.motif_url && <div className="mt-2"><audio src={c.motif_url} controls preload="none" className="w-full" /><p className="mt-1 text-xs opacity-70">Kept as your record. The ident above is not built on this tune yet: that step is done by hand for now. Recorded {c.motif_at ? new Date(c.motif_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</p></div>}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   <button disabled={working || (!!recording && recording !== k)} onClick={() => toggleRecord(c)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{recording === k ? "Stop and save" : c.motif_url ? "Record it again" : "Record my tune"}</button>
                   <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 opacity-80">Upload a voice memo<input type="file" accept="audio/*,video/mp4" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendTune(c, f, f.name); e.target.value = ""; }} /></label>
@@ -120,6 +127,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                 </div>
               </div>
               {c.summary && <details className="mt-3 text-sm"><summary className="cursor-pointer opacity-70">What the rep told us</summary><p className="mt-2 whitespace-pre-line opacity-90">{c.summary}</p></details>}
+              {done[k] && !working && <p className="mt-3 text-sm font-medium text-green-500">{done[k]}</p>}
               {c.review_note && <p className="mt-3 rounded-lg border border-border p-2 text-sm"><span className="opacity-70">Your ruling: </span>{c.review_note}</p>}
               {c.rep_requests.length > 0 && (
                 <div className="mt-3 rounded-lg border border-border p-2 text-sm">
