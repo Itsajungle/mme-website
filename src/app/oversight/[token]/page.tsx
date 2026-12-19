@@ -1,10 +1,11 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 
 interface Client {
   station_id: string; prospect_id: string; business: string; website: string | null; status: string; ads_made: number;
   summary: string; ident_url: string | null; ident_source: string | null; ident_form: string | null; previous: number;
+  motif_url: string | null; motif_at: string | null;
   review_status: string; review_note: string | null; review_locked: boolean; rep_requests: { at: string; text: string }[];
   last_ad: { audioUrl: string | null; deckUrl: string | null; offer: string | null; rep: string | null; at: string } | null;
 }
@@ -18,6 +19,39 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Record<string, { note: string; ident: string }>>({});
   const [filter, setFilter] = useState<"new" | "all">("new");
+  const [recording, setRecording] = useState("");
+  const rec = useRef<{ mr: MediaRecorder; chunks: Blob[] } | null>(null);
+
+  async function sendTune(c: Client, blob: Blob, name: string) {
+    const k = `${c.station_id}/${c.prospect_id}`;
+    setError(""); setBusy(k);
+    const fd = new FormData();
+    fd.append("token", token); fd.append("stationId", c.station_id); fd.append("prospectId", c.prospect_id); fd.append("file", blob, name);
+    const r = await fetch("/api/oversight/motif", { method: "POST", body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setError(d.error || "The tune did not save.");
+    await load(); setBusy("");
+  }
+
+  async function toggleRecord(c: Client) {
+    const k = `${c.station_id}/${c.prospect_id}`;
+    if (recording === k && rec.current) { rec.current.mr.stop(); return; }
+    if (recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream), chunks: Blob[] = [];
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(""); rec.current = null;
+        const type = mr.mimeType || "audio/webm";
+        sendTune(c, new Blob(chunks, { type }), `tune.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`);
+      };
+      rec.current = { mr, chunks }; setRecording(k); mr.start();
+    } catch {
+      setError("The microphone is not available here. Upload a voice memo instead.");
+    }
+  }
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/oversight?token=${token}`, { cache: "no-store" });
@@ -70,6 +104,16 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                   <p className="mb-1 text-xs opacity-70">Latest ad{c.last_ad?.rep ? `, briefed by ${c.last_ad.rep}` : ""}</p>
                   {c.last_ad?.audioUrl ? <audio src={c.last_ad.audioUrl} controls preload="none" className="w-full" /> : <p className="text-sm opacity-70">None yet.</p>}
                   {c.last_ad?.deckUrl && <a href={c.last_ad.deckUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs underline">Open the pitch</a>}
+                </div>
+              </div>
+              <div className="mt-3 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium">Your tune for this brand</p>
+                <p className="mt-0.5 text-xs opacity-70">For the ad that goes to air. Hum or play the ident, a few seconds is enough. It is kept exactly as you recorded it, with the date.</p>
+                {c.motif_url && <div className="mt-2"><audio src={c.motif_url} controls preload="none" className="w-full" /><p className="mt-1 text-xs opacity-70">Recorded {c.motif_at ? new Date(c.motif_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</p></div>}
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <button disabled={working || (!!recording && recording !== k)} onClick={() => toggleRecord(c)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{recording === k ? "Stop and save" : c.motif_url ? "Record it again" : "Record my tune"}</button>
+                  <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 opacity-80">Upload a voice memo<input type="file" accept="audio/*,video/mp4" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendTune(c, f, f.name); e.target.value = ""; }} /></label>
+                  {recording === k && <span className="text-xs text-red-500">Recording…</span>}
                 </div>
               </div>
               {c.summary && <details className="mt-3 text-sm"><summary className="cursor-pointer opacity-70">What the rep told us</summary><p className="mt-2 whitespace-pre-line opacity-90">{c.summary}</p></details>}

@@ -5,7 +5,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
 import { generateJingle, generateSoundEffect, generateSpeech, listVoices } from "@/lib/audio-engine/elevenlabs-engine";
-import { renderStudio, resolveAudioUrl, type RenderClip } from "@/lib/audio-engine/ffmpeg";
+import { renderStudio, resolveAudioUrl, saveCleanAudio, type RenderClip } from "@/lib/audio-engine/ffmpeg";
 import { execFile } from "child_process";
 import { keepAudio } from "@/lib/audio-engine/store";
 import { CRA_SONIC_BRANDING } from "@/lib/radio/creative-principles";
@@ -46,6 +46,7 @@ export interface ClientSheet {
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
   ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
   ident_design?: { form?: string; music?: string; lyrics?: string; under?: string; ending?: string } | null;
+  motif_url?: string | null; motif_at?: string | null; motif_seconds?: number | null;
   review_status?: string; review_note?: string | null; review_locked?: boolean; rep_requests?: { at: string; text: string }[];
   ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
 }
@@ -400,6 +401,7 @@ export async function reviewList() {
       summary: Object.keys(sh.form ?? {}).length ? sheetSummary({ ...sh, review_note: null }) : "",
       ident_url: sh.ident_url, ident_source: sh.ident_source, ident_form: sh.ident_design?.form ?? null, previous: (sh.ident_previous ?? []).length,
       review_status: sh.review_status ?? "new", review_note: sh.review_note ?? null, review_locked: sh.review_locked === true, rep_requests: sh.rep_requests ?? [],
+      motif_url: sh.motif_url ?? null, motif_at: sh.motif_at ?? null,
       last_ad: j ? { audioUrl: (j.result?.audioUrl as string) ?? null, deckUrl: (j.result?.deckUrl as string) ?? null, offer: (j.brief?.offer as string) ?? null, rep: (j.brief?.repName as string) ?? null, at: j.created_at } : null,
     };
   });
@@ -418,6 +420,24 @@ export async function reviewRule(stationId: string, prospectId: string, action: 
     : { review_status: "ruled", review_locked: true, reviewed_at: now, rep_requests: [], ...(note.trim() ? { review_note: note.trim() } : {}) };
   const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
   return r.ok ? { ok: true } : { error: "That did not save." };
+}
+
+/** Keep the head of production's own tune for a brand, as recorded, with its date. */
+export async function saveMotif(stationId: string, prospectId: string, bytes: Buffer, ext: string): Promise<{ ok: true; url: string; seconds: number | null } | { error: string }> {
+  const st = store(), sh = await loadSheet(stationId, prospectId);
+  if (!st || !sh) return { error: "That client could not be found." };
+  try {
+    const saved = await saveCleanAudio(bytes, "motif", ext);
+    if (!saved.duration || saved.duration < 1) return { error: "That recording was too short to use. Hum it again, a little longer." };
+    await keepAudio(saved.filename).catch(() => false);
+    const url = `/api/audio/serve?file=${saved.filename}`;
+    const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, {
+      method: "PATCH", headers: st.headers, body: JSON.stringify({ motif_url: url, motif_at: new Date().toISOString(), motif_seconds: saved.duration }) });
+    return r.ok ? { ok: true, url, seconds: saved.duration } : { error: "The tune was recorded but could not be saved against the client." };
+  } catch (e) {
+    console.error("[desk] motif", e);
+    return { error: "That recording could not be read. Try again, or upload a voice memo." };
+  }
 }
 
 /** A rep asked to change a locked ident: keep the request for the head of production instead of acting on it. */
