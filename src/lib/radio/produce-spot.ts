@@ -132,7 +132,7 @@ export async function produceSpot(o: {
     { audioUrl: voice.url, track: "voice-1", role: "voice", start: voiceStart, offset: 0, duration: voice.duration, gain: 1, fadeIn: 0, fadeOut: 0.05 },
   ];
   // With a sonic logo the bed bows out as the logo comes in, so the two pieces of music never fight.
-  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: Math.max(0, o.bed?.offset ?? 0), duration: logo ? logoStart + 0.6 : total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
+  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: Math.max(0, o.bed?.offset ?? 0), duration: logo ? logoStart + 0.6 : total, gain: o.bed?.url ? 0.65 : 0.4, fadeIn: 0, fadeOut: 1 });
   if (sfx) clips.push({ audioUrl: sfx.url, track: "sfx-1", role: "sfx", start: 0.2, offset: 0, duration: Math.min(o.sfxSeconds ?? 3, sfx.duration || 3), gain: 0.5, fadeIn: 0, fadeOut: 0.1 });
   if (amb) {
     // The ambience sits low under everything and bows out as the ident (or the end) arrives. It repeats with a soft overlap if the ad is longer than it.
@@ -145,7 +145,8 @@ export async function produceSpot(o: {
 
   const tracks: RenderTrack[] = [
     { id: "voice-1", gain: 1 },
-    { id: "bed", gain: 0.6, duckUnderVoice: true, duckDepth: 0.7 },
+    // Peter, 19 Dec 2026, on the first ad with a brand bed: "The underscore music was a little low in the mix." A brand's own bed is part of its identity, so it sits higher and ducks less than a generated one.
+    { id: "bed", gain: 0.6, duckUnderVoice: true, duckDepth: o.bed?.url ? 0.55 : 0.7 },
     { id: "sfx-1", gain: 1 },
     { id: "amb", gain: 1, duckUnderVoice: true, duckDepth: 0.4 },
     { id: "jingle", gain: 1 },
