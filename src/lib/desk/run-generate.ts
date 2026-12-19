@@ -167,6 +167,7 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
         market: uk ? "uk" : "ie",
         voices: body.voices === "two" ? "two" : "one",
         stationId: body.stationId,
+        closingIdentSeconds: Number((body as { brandIdent?: { url?: string; duration?: number } }).brandIdent?.url ? (body as { brandIdent?: { duration?: number } }).brandIdent?.duration || 4 : 0),
       });
       if (aiRes.status === 200) {
         const ai = aiRes.data;

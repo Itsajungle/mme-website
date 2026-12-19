@@ -104,14 +104,21 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
       market,
       voices,
       stationId,
+      closingIdentSeconds,
     } = body;
 
     const durationStr = String(duration).replace("s", "");
     // A played scene runs slower than a single read: pauses, reactions, turn-taking.
-    const target = (voices === "two" ? CONVERSATION_TARGETS : WORD_TARGETS)[durationStr];
-    if (!target) {
+    const baseTarget = (voices === "two" ? CONVERSATION_TARGETS : WORD_TARGETS)[durationStr];
+    if (!baseTarget) {
       return { status: 400, data: { error: "Invalid duration. Use 15, 30, or 60." } };
     }
+    // 19 Dec 2026: when the ad closes on the brand's own ident, the words must leave room for it inside the slot.
+    const identSeconds = Math.min(8, Math.max(0, Number(closingIdentSeconds) || 0));
+    const room = identSeconds ? Math.max(0.5, (Number(durationStr) - identSeconds - 1.2) / Number(durationStr)) : 1;
+    const target = identSeconds
+      ? { min: Math.max(8, Math.round(baseTarget.min * room) - 2), max: Math.max(12, Math.round(baseTarget.max * room)), label: baseTarget.label }
+      : baseTarget;
 
     const locationText = locations?.length
       ? locations.map((l: { name: string; address: string }) => `${l.name}, ${l.address}`).join("; ")
@@ -125,7 +132,7 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
 BRAND: ${brandName}
 BUSINESS TYPE: ${businessType || "general"}
 LOCATION(S): ${locationText || "not specified"}
-LOGO LINE (must appear at end of voice copy): "${logoLine || brandName}"
+${identSeconds ? `CLOSING IDENT: the ad ends on the brand's own sung ident (${Math.round(identSeconds)} seconds), which sings the brand name. Do NOT write a logo line and do not end on the spoken brand name: say the name in the body, and let the last spoken line lead into the ident. Do not write a closing music cue.` : `LOGO LINE (must appear at end of voice copy): "${logoLine || brandName}"`}
 PROMOTION/OFFER: ${promotion}
 TRIGGER/OCCASION: ${triggerType || "general"}
 TONE: ${tone || "friendly"}

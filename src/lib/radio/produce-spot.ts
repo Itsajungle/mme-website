@@ -4,6 +4,29 @@
 import { generateSpeech, generateDialogue, generateMusic, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, type RenderClip, type RenderTrack } from "@/lib/audio-engine/ffmpeg";
 import { keepAudio } from "@/lib/audio-engine/store";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import { randomUUID } from "crypto";
+import { join } from "path";
+import { AUDIO_DIR, resolveAudioUrl, probeDuration } from "@/lib/audio-engine/ffmpeg";
+
+const run = promisify(execFile);
+
+/** A slightly quicker copy of the voice, so an ad with a closing ident still fits its slot. Never more than 12% quicker. */
+async function fitVoice(voice: { url: string; duration: number }, seconds: number): Promise<{ url: string; duration: number }> {
+  const tempo = Math.min(1.12, voice.duration / Math.max(1, seconds));
+  if (tempo <= 1.01) return voice;
+  try {
+    const src = await resolveAudioUrl(voice.url), name = `voice-fit-${randomUUID().slice(0, 8)}.mp3`, out = join(AUDIO_DIR, name);
+    await run("ffmpeg", ["-y", "-i", src, "-filter:a", `atempo=${tempo.toFixed(4)}`, "-c:a", "libmp3lame", "-b:a", "192k", out], { timeout: 60000 });
+    const d = await probeDuration(out);
+    console.log("[produce-spot] voice fitted", tempo.toFixed(3), voice.duration.toFixed(2), "->", d);
+    return { url: `/api/audio/serve?file=${name}`, duration: d ?? voice.duration / tempo };
+  } catch (e) {
+    console.error("[produce-spot] fit", e);
+    return voice;
+  }
+}
 
 /** Store a finished ad the moment it is made, so a site restart cannot lose it. */
 async function keep(url: string): Promise<void> {
@@ -45,7 +68,7 @@ export async function produceSpot(o: {
   if (!text && !conversation) throw new Error("There are no spoken words in the script");
 
   // The voice is required. Music and effects are added when they can be made.
-  const [voice, music, sfx] = await Promise.all([
+  const [voiceRaw, music, sfx] = await Promise.all([
     conversation
       ? generateDialogue(o.dialogue as { text: string; voiceId: string }[], { stability: 0.75 })
       : generateSpeech(text, o.voiceId, { stability: 0.75 }),
@@ -59,6 +82,9 @@ export async function produceSpot(o: {
   ]);
 
   const logo = o.sonicLogo && o.sonicLogo.url ? o.sonicLogo : null;
+  // With a closing ident, the voice must end in time for the ident to finish inside the slot.
+  const lead = sfx ? 1.5 : 0.8;
+  const voice = logo ? await fitVoice(voiceRaw, o.duration - lead - 0.15 - Math.max(1, logo.duration || 4) - 0.1) : voiceRaw;
   if (!music && !sfx && !logo) { await keep(voice.url); return { audioUrl: voice.url, mixed: false, duration: voice.duration }; }
 
   const voiceStart = sfx ? 1.5 : 0.8;
