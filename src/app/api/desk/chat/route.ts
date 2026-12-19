@@ -4,7 +4,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { deskStore, runDeskJob, type DeskBrief } from "@/lib/desk/run-job";
-import { confirmSheet, findClients, loadSheet, researchClient, sheetSummary, type ClientSheet } from "@/lib/desk/client-sheet";
+import { changeIdent, confirmSheet, findClients, holdingSheet, loadSheet, researchClient, restoreIdent, sheetSummary, type ClientSheet } from "@/lib/desk/client-sheet";
 import { loadStationProfile } from "@/lib/radio/station-profile";
 
 export const runtime = "nodejs";
@@ -53,6 +53,7 @@ STEP 2B: A NEW CLIENT (no match, or a match with no confirmed sheet)
 AFTER A BRIEF IS ACCEPTED
 - Tell the rep in one or two sentences that it is in production and the time it will be ready, using the time the tool gives you. Never invent a time.
 ${hasPack ? "- If the rep asks for a change to the pack they have received, call request_change with their note, then say a new version is in production and when it will be ready." : "- No pack has been delivered in this chat yet, so there is nothing to change."}
+- THE IDENT. Every ad closes on the brand's short ident. If the rep wants a different one, or wants it adjusted (a different feel or singer, a sound under it or on the end such as waves and a seagull), call change_ident with their words. If they prefer the one before, call change_ident with go_back true. Then say the ident is below for them to hear, that it will close this client's ads from now on, and that the previous one is kept. Offer to re-make the last ad with it if a pack has been delivered.
 - If the rep asks for something you cannot do here (booking airtime, prices, another client's account), say so plainly and suggest their sales manager.
 
 WHAT YOU MAY SAY ABOUT A BUSINESS
@@ -113,6 +114,13 @@ const TOOLS: Anthropic.Tool[] = [
       },
       required: ["business", "sector", "offer", "brief_type", "audience", "sound", "tone", "location", "style", "rep_name"],
     },
+  },
+  {
+    name: "change_ident",
+    description: "Make a new ident for the current client, or adjust it, from the rep's own words. Takes up to half a minute. The ident it replaces is kept. Use go_back to return to the previous ident.",
+    input_schema: { type: "object", properties: {
+      instruction: { type: "string", description: "What the rep wants, in their words, e.g. 'warmer and slower, sung by a man, with waves under it and a seagull at the end'. Empty string when going back." },
+      go_back: { type: "boolean", description: "True to put back the ident that the current one replaced" } }, required: ["instruction", "go_back"] },
   },
   {
     name: "request_change",
@@ -192,6 +200,7 @@ export async function POST(request: Request) {
     const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
     const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
     let job: { id: string; promised: Date } | null = null;
+    let identOut: { url: string } | null = null;
     let reply = "";
 
     for (let round = 0; round < 5; round++) {
@@ -232,6 +241,14 @@ export async function POST(request: Request) {
           const done = clientId ? await confirmSheet(link.station_id, clientId, str(input.corrections, 1200)) : null;
           if (done) { current = done; out = "Confirmed and saved. This is now a known client. If you know what is being promoted, call submit_brief; otherwise ask."; }
           else out = "There is no client sheet in this chat to confirm. Look the client up or research them first.";
+        } else if (use.name === "change_ident") {
+          const holder = clientId ? (current ?? (await holdingSheet(link.station_id, clientId, str((lastJob?.brief as DeskBrief | undefined)?.business ?? "", 120) || "the client"))) : null;
+          if (!holder) out = "There is no client in this chat yet. Look the client up first.";
+          else {
+            const r = input.go_back === true ? await restoreIdent(holder) : await changeIdent(holder, str(input.instruction, 500));
+            if ("error" in r) out = `Not done: ${r.error}`;
+            else { identOut = { url: r.url }; current = await loadSheet(link.station_id, clientId); out = `Done. The ident is ${r.duration.toFixed(1)} seconds and is shown to the rep below your message to listen to. It will close this client's ads from now on; the one it replaced is kept.`; }
+          }
         } else if (use.name === "request_change") {
           if (!lastJob || !hasPack) out = "Not accepted: there is no delivered pack in this chat to change yet.";
           else {
@@ -262,6 +279,7 @@ export async function POST(request: Request) {
       reply: reply || (job ? `It's in production. You'll have it by ${clock(job.promised)}.` : "Sorry, could you say that again?"),
       job: job ? { id: job.id, promisedAt: job.promised.toISOString() } : null,
       clientId: clientId || null,
+      ident: identOut,
     });
   } catch (e) {
     console.error("[desk] chat", e);

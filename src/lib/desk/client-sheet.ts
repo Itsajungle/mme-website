@@ -4,7 +4,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
-import { generateJingle } from "@/lib/audio-engine/elevenlabs-engine";
+import { generateJingle, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
+import { renderStudio, type RenderClip } from "@/lib/audio-engine/ffmpeg";
 import { keepAudio } from "@/lib/audio-engine/store";
 
 export const FORM_FIELDS = {
@@ -42,6 +43,7 @@ export interface ClientSheet {
   form: Partial<Record<FormKey, string>>; sound: Sound | null; gaps: string[];
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
   ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
+  ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
 }
 
 function store() {
@@ -217,6 +219,68 @@ export async function brandIdent(sh: ClientSheet, toneHint = "friendly"): Promis
     console.error("[desk] ident", e);
     return null;
   }
+}
+
+/**
+ * A new or adjusted ident, from the rep's own words ("warmer", "a man singing it", "add waves under it and a
+ * seagull at the end"). The request is split into the music and up to two real sounds, which are layered on:
+ * one under the ident and one at its end. The ident it replaces is kept, so it can be put back.
+ */
+export async function changeIdent(sh: ClientSheet, instruction: string): Promise<{ url: string; duration: number } | { error: string }> {
+  const st = store(), key = process.env.ANTHROPIC_API_KEY;
+  if (!st || !key || !process.env.ELEVENLABS_API_KEY) return { error: "Idents cannot be made at the moment." };
+  let plan = { music: "", under: "", ending: "" };
+  try {
+    const client = new Anthropic({ apiKey: key });
+    const res = await client.messages.create({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6", max_tokens: 400,
+      system: `A radio producer is asked to make or adjust a brand's short sung ident (a sonic logo of about four seconds that sings the brand name). Split the request into JSON only: {"music": "how the sung ident itself should sound: style, feel, tempo, who sings. No sound effects here.", "under": "ONE real-world sound to run quietly under the ident, or empty", "ending": "ONE short real-world sound to finish on, or empty"}. Use only what the request asks for. Describe each sound plainly, as it would be found in a sound library. Never include music in "under" or "ending".`,
+      messages: [{ role: "user", content: JSON.stringify({ brand: sh.business, current_style: sh.sound?.music_style || "", request: instruction }) }] });
+    const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
+    const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    plan = { music: s(j.music, 300), under: s(j.under, 160), ending: s(j.ending, 160) };
+  } catch (e) {
+    console.error("[desk] ident plan", e);
+    plan = { music: s(instruction, 300), under: "", ending: "" };
+  }
+  try {
+    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${plan.music || sh.sound?.music_style || "Warm and bright"}. Starts straight on the vocal with no intro, and ends cleanly.`;
+    const [sung, under, ending] = await Promise.all([
+      generateJingle(style, sh.business, 5),
+      plan.under ? generateSoundEffect(`${plan.under}. Continuous, realistic, steady level, no music, no speech.`, 7).catch(() => null) : Promise.resolve(null),
+      plan.ending ? generateSoundEffect(`${plan.ending}. One clean, realistic occurrence. No music, no speech.`, 2).catch(() => null) : Promise.resolve(null),
+    ]);
+    const len = Math.min(6, Math.max(2, Number(sung.duration) || 5));
+    let url = sung.url, duration = len;
+    if (under || ending) {
+      const endAt = len - 0.5, total = ending ? endAt + Math.min(2, ending.duration || 2) + 0.1 : len + 0.3;
+      const clips: RenderClip[] = [{ audioUrl: sung.url, track: "jingle", role: "jingle", start: 0, offset: 0, duration: len, gain: 1, fadeIn: 0, fadeOut: 0.15 }];
+      if (under) clips.push({ audioUrl: under.url, track: "under", role: "sfx", start: 0, offset: 0, duration: Math.min(total, under.duration || total), gain: 0.4, fadeIn: 0.2, fadeOut: 0.6 });
+      if (ending) clips.push({ audioUrl: ending.url, track: "ending", role: "sfx", start: endAt, offset: 0, duration: Math.min(2, ending.duration || 2), gain: 0.75, fadeIn: 0, fadeOut: 0.2 });
+      const out = await renderStudio({ clips, tracks: [{ id: "jingle", gain: 1 }, { id: "under", gain: 1 }, { id: "ending", gain: 1 }], totalDuration: total, loudness: -16, formats: ["mp3"], name: `${sh.business} ident` });
+      if (out.mp3Url) { url = out.mp3Url; duration = total; }
+    }
+    const file = decodeURIComponent((url.split("file=")[1] || "").split("&")[0]);
+    if (file) await keepAudio(file).catch(() => false);
+    const previous = [...(Array.isArray(sh.ident_previous) ? sh.ident_previous : []), ...(sh.ident_url ? [{ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: new Date().toISOString() }] : [])].slice(-6);
+    const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, {
+      method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: url, ident_duration: duration, ident_source: "proposed", ident_previous: previous, updated_at: new Date().toISOString() }) });
+    if (!r.ok) return { error: "The new ident could not be saved." };
+    return { url, duration };
+  } catch (e) {
+    console.error("[desk] change ident", e);
+    return { error: "The new ident could not be made just now. Try again in a moment." };
+  }
+}
+
+/** Put back the ident that the current one replaced. */
+export async function restoreIdent(sh: ClientSheet): Promise<{ url: string; duration: number } | { error: string }> {
+  const st = store(), list = Array.isArray(sh.ident_previous) ? [...sh.ident_previous] : [];
+  const back = list.pop();
+  if (!st || !back?.url) return { error: "There is no earlier ident to go back to." };
+  if (sh.ident_url) list.push({ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: new Date().toISOString() });
+  const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, {
+    method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: back.url, ident_duration: back.duration, ident_source: back.source ?? "proposed", ident_previous: list.slice(-6), updated_at: new Date().toISOString() }) });
+  return r.ok ? { url: back.url, duration: Number(back.duration) || 4 } : { error: "The earlier ident could not be put back." };
 }
 
 export async function countAd(stationId: string, prospectId: string): Promise<void> {

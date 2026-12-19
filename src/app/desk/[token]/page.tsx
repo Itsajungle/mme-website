@@ -13,6 +13,7 @@ interface Pack {
 }
 type Item =
   | { kind: "text"; role: "user" | "assistant"; content: string }
+  | { kind: "ident"; url: string }
   | { kind: "job"; id: string; promisedAt: string; status: "in-production" | "ready" | "failed"; pack?: Pack };
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).replace(" ", "");
@@ -143,6 +144,7 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
       try { window.localStorage.setItem(storeKey + "-client", typeof d.clientId === "string" ? d.clientId : ""); } catch { /* not kept on this phone */ }
       setItems((cur) => {
         const out: Item[] = [...cur, { kind: "text", role: "assistant", content: String(d.reply || "") }];
+        if (d.ident?.url) out.push({ kind: "ident", url: String(d.ident.url) });
         if (d.job?.id) out.push({ kind: "job", id: d.job.id, promisedAt: d.job.promisedAt, status: "in-production" });
         return out;
       });
@@ -173,6 +175,11 @@ export default function DeskPage({ params }: { params: Promise<{ token: string }
           i.kind === "text" ? (
             <div key={k} className={cn("flex", i.role === "user" ? "justify-end" : "justify-start")}>
               <div className={cn("max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed", i.role === "user" ? "bg-accent text-bg" : "bg-bg-card text-text")}>{i.content}</div>
+            </div>
+          ) : i.kind === "ident" ? (
+            <div key={k} className="w-full max-w-md rounded-2xl border border-border bg-bg-card px-4 py-3">
+              <p className="mb-2 text-sm font-medium text-text">Brand ident</p>
+              <audio src={i.url} controls preload="none" className="w-full" />
             </div>
           ) : i.status === "ready" && i.pack ? (
             <PackCard key={k} pack={i.pack} />
