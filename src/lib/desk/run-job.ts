@@ -121,6 +121,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
       tone: brief.tone, mode: "automated", stationId: station, voices: brief.style === "one" ? "one" : "two",
       ...(sheet?.sound ? { musicStyle: sheet.sound.music_style, sfx: sheet.sound.sfx, voiceGender: sheet.sound.voice_gender } : {}),
       ...(ident ? { brandIdent: { url: ident.url, duration: ident.duration } } : {}),
+      ...(identHolder?.bed_url ? { brandBed: { url: identHolder.bed_url, offset: Number(identHolder.bed_offset) || 0 } } : {}),
     } as Parameters<typeof runGenerate>[0]);
     const ad = await gen.json().catch(() => ({}));
     if (!gen.ok || !ad?.audioUrl) return fail(String(ad?.error || "The demo ad could not be made"));

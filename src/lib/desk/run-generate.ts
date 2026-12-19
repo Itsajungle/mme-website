@@ -206,7 +206,7 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
     const roster = (uk ? UK_VOICE_ROSTER : VOICE_ROSTER) as { id: string; name: string; gender: string }[];
     const chosenVoice = body.voiceId ? roster.find((v) => v.id === body.voiceId) : undefined;
     // A client sheet may ask for a voice of one gender, a music style and its own effects.
-    const wants = body as GenerateRequest & { musicStyle?: string; sfx?: string[]; voiceGender?: string; brandIdent?: { url: string; duration: number } };
+    const wants = body as GenerateRequest & { musicStyle?: string; sfx?: string[]; voiceGender?: string; brandIdent?: { url: string; duration: number }; brandBed?: { url: string; offset?: number } };
     const g = wants.voiceGender === "female" || wants.voiceGender === "male" ? wants.voiceGender[0] : "";
     const ofGender = g ? roster.filter((v) => String(v.gender).toLowerCase().startsWith(g)) : [];
     const byTone = selectVoice(body.tone, uk);
@@ -278,6 +278,7 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
       const spot = await produceSpot({
         dialogue,
         // 19 Dec 2026 (Peter): an ad closes on the BRAND's own short ident, never the station's jingle.
+        bed: wants.brandBed?.url ? { url: wants.brandBed.url, offset: Number(wants.brandBed.offset) || 0 } : undefined,
         sonicLogo: wants.brandIdent?.url ? { url: wants.brandIdent.url, duration: Number(wants.brandIdent.duration) || 4 } : undefined,
         script: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
         voiceId: voice.id,

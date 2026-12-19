@@ -46,6 +46,7 @@ export interface ClientSheet {
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
   ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
   ident_design?: { form?: string; music?: string; lyrics?: string; under?: string; ending?: string } | null;
+  bed_url?: string | null; bed_offset?: number | null; bed_seconds?: number | null;
   motif_url?: string | null; motif_at?: string | null; motif_seconds?: number | null;
   review_status?: string; review_note?: string | null; review_locked?: boolean; rep_requests?: { at: string; text: string }[];
   ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
@@ -401,7 +402,7 @@ export async function reviewList() {
       summary: Object.keys(sh.form ?? {}).length ? sheetSummary({ ...sh, review_note: null }) : "",
       ident_url: sh.ident_url, ident_source: sh.ident_source, ident_form: sh.ident_design?.form ?? null, previous: (sh.ident_previous ?? []).length,
       review_status: sh.review_status ?? "new", review_note: sh.review_note ?? null, review_locked: sh.review_locked === true, rep_requests: sh.rep_requests ?? [],
-      motif_url: sh.motif_url ?? null, motif_at: sh.motif_at ?? null,
+      motif_url: sh.motif_url ?? null, motif_at: sh.motif_at ?? null, bed_url: sh.bed_url ?? null, bed_seconds: sh.bed_seconds ?? null,
       last_ad: j ? { audioUrl: (j.result?.audioUrl as string) ?? null, deckUrl: (j.result?.deckUrl as string) ?? null, offer: (j.brief?.offer as string) ?? null, rep: (j.brief?.repName as string) ?? null, at: j.created_at } : null,
     };
   });
@@ -437,6 +438,27 @@ export async function saveMotif(stationId: string, prospectId: string, bytes: Bu
   } catch (e) {
     console.error("[desk] motif", e);
     return { error: "That recording could not be read. Try again, or upload a voice memo." };
+  }
+}
+
+/** Bring in a finished signature ident or a brand music bed for a client. The ident it replaces is kept. */
+export async function saveBrandAsset(stationId: string, prospectId: string, kind: "ident" | "bed", bytes: Buffer, ext: string, offset = 0): Promise<{ ok: true; url: string; seconds: number | null } | { error: string }> {
+  const st = store(), sh = await loadSheet(stationId, prospectId);
+  if (!st || !sh) return { error: "That client could not be found." };
+  try {
+    const saved = await saveCleanAudio(bytes, kind === "ident" ? "ident" : "bed", ext);
+    if (!saved.duration || saved.duration < 1) return { error: "That file was too short to use." };
+    await keepAudio(saved.filename).catch(() => false);
+    const url = `/api/audio/serve?file=${saved.filename}`, now = new Date().toISOString();
+    const body = kind === "bed"
+      ? { bed_url: url, bed_seconds: saved.duration, bed_offset: Math.max(0, offset), updated_at: now }
+      : { ident_url: url, ident_duration: saved.duration, ident_source: "client", ident_design: { form: "Signature ident" }, updated_at: now,
+          ident_previous: [...(Array.isArray(sh.ident_previous) ? sh.ident_previous : []), ...(sh.ident_url ? [{ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: now }] : [])].slice(-6) };
+    const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
+    return r.ok ? { ok: true, url, seconds: saved.duration } : { error: "The file was stored but could not be saved against the client." };
+  } catch (e) {
+    console.error("[desk] asset", e);
+    return { error: "That file could not be read." };
   }
 }
 

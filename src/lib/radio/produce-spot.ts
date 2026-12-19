@@ -75,6 +75,7 @@ export async function produceSpot(o: {
   script: string;
   voiceId: string;
   dialogue?: { text: string; voiceId: string }[]; // a conversation, voiced as one take
+  bed?: { url: string; offset?: number };          // the brand's own music bed; used instead of making one
   sonicLogo?: { url: string; duration: number };   // the station's own jingle, to close the spot
   duration: number;
   tone: string;
@@ -94,7 +95,7 @@ export async function produceSpot(o: {
     conversation
       ? generateDialogue(o.dialogue as { text: string; voiceId: string }[], { stability: 0.75 })
       : generateSpeech(text, o.voiceId, { stability: 0.75 }),
-    generateMusic(
+    o.bed?.url ? Promise.resolve({ url: o.bed.url, duration: o.duration + 4 }) : generateMusic(
       `Instrumental background music bed, no vocals, no singing, ${o.musicStyle}, for a ${o.tone} ${o.businessType} radio ad, ${o.duration} seconds, gentle underscore`,
       o.duration + 4
     ).catch((e) => { console.error("[produce-spot] music", e); return null; }),
@@ -131,7 +132,7 @@ export async function produceSpot(o: {
     { audioUrl: voice.url, track: "voice-1", role: "voice", start: voiceStart, offset: 0, duration: voice.duration, gain: 1, fadeIn: 0, fadeOut: 0.05 },
   ];
   // With a sonic logo the bed bows out as the logo comes in, so the two pieces of music never fight.
-  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: 0, duration: logo ? logoStart + 0.6 : total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
+  if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: Math.max(0, o.bed?.offset ?? 0), duration: logo ? logoStart + 0.6 : total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
   if (sfx) clips.push({ audioUrl: sfx.url, track: "sfx-1", role: "sfx", start: 0.2, offset: 0, duration: Math.min(o.sfxSeconds ?? 3, sfx.duration || 3), gain: 0.5, fadeIn: 0, fadeOut: 0.1 });
   if (amb) {
     // The ambience sits low under everything and bows out as the ident (or the end) arrives. It repeats with a soft overlap if the ad is longer than it.

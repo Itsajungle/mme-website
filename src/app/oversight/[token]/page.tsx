@@ -5,7 +5,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 interface Client {
   station_id: string; prospect_id: string; business: string; website: string | null; status: string; ads_made: number;
   summary: string; ident_url: string | null; ident_source: string | null; ident_form: string | null; previous: number;
-  motif_url: string | null; motif_at: string | null;
+  motif_url: string | null; motif_at: string | null; bed_url: string | null; bed_seconds: number | null;
   review_status: string; review_note: string | null; review_locked: boolean; rep_requests: { at: string; text: string }[];
   last_ad: { audioUrl: string | null; deckUrl: string | null; offer: string | null; rep: string | null; at: string } | null;
 }
@@ -114,6 +114,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                   {c.last_ad?.deckUrl && <a href={c.last_ad.deckUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs underline">Open the pitch</a>}
                 </div>
               </div>
+              {c.bed_url && <div className="mt-3"><p className="mb-1 text-xs opacity-70">Brand music bed (runs under the voice in every ad for this brand)</p><audio src={c.bed_url} controls preload="none" className="w-full" /></div>}
               <div className="mt-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-medium">Your tune for this brand</p>
                 <p className="mt-0.5 text-xs opacity-70">For the ad that goes to air. Hum or play the ident, a few seconds is enough. It is kept exactly as you recorded it, with the date.</p>
