@@ -26,12 +26,12 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   }, [token]);
   useEffect(() => { load(); }, [load]);
 
-  async function act(c: Client, action: "approve" | "rule" | "unlock") {
+  async function act(c: Client, action: "approve" | "rule" | "unlock", remake = false) {
     const k = `${c.station_id}/${c.prospect_id}`, n = notes[k] ?? { note: "", ident: "" };
-    if (action === "rule" && !n.note.trim() && !n.ident.trim()) { setError("Write your ruling, or what the ident should be, first."); return; }
+    if (action === "rule" && !n.note.trim()) { setError("Write what you want first."); return; }
     setError(""); setBusy(k);
     const r = await fetch("/api/oversight", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, action, stationId: c.station_id, prospectId: c.prospect_id, note: n.note, ident: n.ident }) });
+      body: JSON.stringify({ token, action, stationId: c.station_id, prospectId: c.prospect_id, note: n.note, ident: remake ? n.note : "" }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) setError(d.error || "That did not save."); else setNotes((p) => ({ ...p, [k]: { note: "", ident: "" } }));
     await load(); setBusy("");
@@ -80,11 +80,11 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                   {c.rep_requests.map((q, i) => <p key={i} className="mt-1">&ldquo;{q.text}&rdquo;</p>)}
                 </div>
               )}
-              <textarea value={n.note} onChange={(e) => setNotes((p) => ({ ...p, [k]: { ...n, note: e.target.value } }))} rows={2} placeholder="Your ruling on this brand (the rep is told this, and every later ad follows it)" className="mt-3 w-full rounded-lg border border-border bg-transparent p-2 text-sm" />
-              <input value={n.ident} onChange={(e) => setNotes((p) => ({ ...p, [k]: { ...n, ident: e.target.value } }))} placeholder="Change the ident (optional): e.g. a terrace chant, 2 claps, 3 claps, 4 claps, then the name" className="mt-2 w-full rounded-lg border border-border bg-transparent p-2 text-sm" />
+              <textarea value={n.note} onChange={(e) => setNotes((p) => ({ ...p, [k]: { ...n, note: e.target.value } }))} rows={2} placeholder="What should change, or what must always be true of this brand? e.g. the claps should be real handclaps and the name shouted quicker" className="mt-3 w-full rounded-lg border border-border bg-transparent p-2 text-sm" />
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
                 <button disabled={working} onClick={() => act(c, "approve")} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-50">Right as it is</button>
-                <button disabled={working} onClick={() => act(c, "rule")} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{working ? "Working…" : "Save my ruling and lock"}</button>
+                <button disabled={working} onClick={() => act(c, "rule", true)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{working ? "Re-making the ident…" : "Re-make the ident from this, and lock"}</button>
+                <button disabled={working} onClick={() => act(c, "rule")} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-50">Save as a ruling only</button>
                 {c.review_locked && <button disabled={working} onClick={() => act(c, "unlock")} className="rounded-lg border border-border px-3 py-1.5 opacity-70 disabled:opacity-50">Unlock</button>}
               </div>
             </section>

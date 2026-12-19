@@ -4,7 +4,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
-import { generateJingle, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
+import { generateJingle, generateSoundEffect, generateSpeech, listVoices } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, resolveAudioUrl, type RenderClip } from "@/lib/audio-engine/ffmpeg";
 import { execFile } from "child_process";
 import { keepAudio } from "@/lib/audio-engine/store";
@@ -278,27 +278,45 @@ async function soundSpan(url: string): Promise<{ start: number; end: number; top
 }
 
 /**
- * A terrace chant built to the beat: the claps are placed one by one so the count is exact (the music engine
- * does not hold a clap pattern: asked for 2, 3, 4 it gave eight even claps), then the crowd shouts the name.
+ * A terrace chant built to the beat. The music engine does not hold a clap pattern (asked for 2, 3, 4 it gave
+ * eight even claps), so each clap is placed by hand. Peter, 19 Dec 2026, on the first version: "This should be
+ * claps not whatever sound you are using and Saltgate needs to be quicker like a chant. If a musical rhythm
+ * it's two quavers!" So: a real single handclap layered into a crowd clap, and the name shouted short and on
+ * the beat by several voices together, not sung or drawn out.
  */
 async function clapChant(sh: ClientSheet, plan: IdentPlan): Promise<{ url: string; duration: number }> {
-  const name = plan.lyrics || sh.business;
-  const [clap, shout] = await Promise.all([
-    generateSoundEffect("One single loud handclap made by a crowd of about thirty football supporters clapping exactly once, all together, outdoors on a stadium terrace. Just one clap. No voices, no music.", 0.6),
-    generateJingle("A big crowd of football supporters on a stadium terrace shout one word together, once, loud and proud, the way a football chant ends. Shouted, not sung. No instruments, no music, no clapping. The shout comes straight away.", `${name.replace(/[!.]+$/, "")}!`, 5),
+  const name = (plan.lyrics || sh.business).replace(/[!.]+$/, "");
+  const voices = (await listVoices().catch(() => [])).filter((v) => !v.isCloned);
+  const local = voices.filter((v) => v.tags.includes("british") || v.tags.includes("irish"));
+  const pool = local.length >= 4 ? local : voices;
+  const men = pool.filter((v) => v.gender === "male"), others = pool.filter((v) => v.gender !== "male");
+  const cast = [...men.slice(0, 4), ...others.slice(0, 2), ...men.slice(4)].slice(0, 6);
+  const shoutOne = (id: string) => generateSpeech(`${name.toUpperCase()}!`, id, { stability: 0.3, style: 0.8, speed: 1.15 }).catch(() => null);
+  const [clap, cheer] = await Promise.all([
+    generateSoundEffect("A single hand clap. One person claps their hands together once, close to the microphone. Dry, sharp and short, with no echo and no reverb. No voices, no music.", 0.5),
+    generateSoundEffect("A football crowd on a terrace gives one short rousing cheer. No music, no whistle, no commentary.", 2).catch(() => null),
   ]);
-  const [c, sp] = await Promise.all([soundSpan(clap.url), soundSpan(shout.url)]);
-  // The claps must sit level with the shout: a single clap from the effects engine comes back far quieter.
-  const clapGain = Math.min(40, Math.max(1, (0.85 * sp.top) / c.top));
+  const shouts = [...(await Promise.all(cast.slice(0, 3).map((v) => shoutOne(v.id)))), ...(await Promise.all(cast.slice(3).map((v) => shoutOne(v.id))))].filter((x): x is NonNullable<typeof x> => !!x);
+  if (shouts.length < 2) throw new Error("not enough voices for the shout");
+  const c = await soundSpan(clap.url);
+  // One clap from many hands: the same clap six times, a few milliseconds apart and at different strengths.
+  const hands = [[0, 1], [0.007, 0.8], [0.013, 0.9], [0.021, 0.7], [0.03, 0.75], [0.041, 0.6]];
+  const one = Math.min(0.2, Math.max(0.09, c.end - c.start));
+  const crowdClap = await renderStudio({ clips: hands.map(([t, g]) => ({ audioUrl: clap.url, track: "c", role: "sfx", start: t, offset: c.start, duration: one, gain: g, fadeIn: 0, fadeOut: 0.07 })),
+    tracks: [{ id: "c", gain: 1 }], totalDuration: one + 0.06, loudness: -16, formats: ["mp3"], name: "crowd clap" });
+  if (!crowdClap.mp3Url) throw new Error("clap did not render");
+  const spans = await Promise.all(shouts.map((x) => soundSpan(x.url)));
   const q = 0.42, times: number[] = [];
   let bar = 0.05;
   for (const n of plan.claps) { const gap = n <= 2 ? q : q / 2; for (let k = 0; k < n; k++) times.push(bar + k * gap); bar += Math.max(2 * q, Math.ceil((n * gap) / q) * q); }
-  const shoutLen = Math.min(2.2, Math.max(1, sp.end - sp.start)), total = bar + shoutLen + 0.1;
-  const clips: RenderClip[] = times.map((t) => ({ audioUrl: clap.url, track: "claps", role: "sfx", start: t, offset: c.start, duration: Math.min(0.3, Math.max(0.12, c.end - c.start)), gain: clapGain, fadeIn: 0, fadeOut: 0.06 }));
-  clips.push({ audioUrl: shout.url, track: "shout", role: "jingle", start: bar, offset: sp.start, duration: shoutLen, gain: 1, fadeIn: 0, fadeOut: 0.3 });
-  const out = await renderStudio({ clips, tracks: [{ id: "claps", gain: 1 }, { id: "shout", gain: 1 }], totalDuration: total, loudness: -16, formats: ["mp3"], name: `${sh.business} chant` });
+  // The name is two quick beats, so it is kept as short as it was spoken and never drawn out.
+  const shoutLen = Math.min(0.9, Math.max(...spans.map((sp) => sp.end - sp.start))), total = bar + shoutLen + 0.5;
+  const clips: RenderClip[] = times.map((t) => ({ audioUrl: crowdClap.mp3Url as string, track: "claps", role: "sfx", start: t, offset: 0, duration: one + 0.05, gain: 1, fadeIn: 0, fadeOut: 0.05 }));
+  shouts.forEach((x, k) => clips.push({ audioUrl: x.url, track: "shout", role: "voice", start: bar + [0, 0.012, 0.02, 0.006, 0.027, 0.016][k % 6], offset: spans[k].start, duration: Math.min(shoutLen, spans[k].end - spans[k].start) + 0.05, gain: 1, fadeIn: 0, fadeOut: 0.08 }));
+  if (cheer) clips.push({ audioUrl: cheer.url, track: "cheer", role: "sfx", start: bar + 0.1, offset: 0.2, duration: Math.max(0.3, total - bar - 0.1), gain: 0.35, fadeIn: 0.1, fadeOut: 0.4 });
+  const out = await renderStudio({ clips, tracks: [{ id: "claps", gain: 0.9 }, { id: "shout", gain: 1 }, { id: "cheer", gain: 1 }], totalDuration: total, loudness: -16, formats: ["mp3"], name: `${sh.business} chant` });
   if (!out.mp3Url) throw new Error("chant did not render");
-  console.log("[desk] chant", JSON.stringify({ brand: sh.business, claps: plan.claps, clapGain: +clapGain.toFixed(1), clapTimes: times.map((t) => +t.toFixed(2)), shoutAt: +bar.toFixed(2), shoutLen: +shoutLen.toFixed(2), total: +total.toFixed(2) }));
+  console.log("[desk] chant", JSON.stringify({ brand: sh.business, claps: plan.claps, clapLen: +one.toFixed(2), clapTimes: times.map((t) => +t.toFixed(2)), voices: shouts.length, shoutAt: +bar.toFixed(2), shoutLen: +shoutLen.toFixed(2), cheer: !!cheer, total: +total.toFixed(2) }));
   return { url: out.mp3Url, duration: total };
 }
 
