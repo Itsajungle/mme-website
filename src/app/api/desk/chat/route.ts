@@ -1,4 +1,4 @@
-// Clive: the assistant a sales rep talks to. It takes the brief, puts the job into production
+// Cora: the assistant a sales rep talks to. It takes the brief, puts the job into production
 // and reports on it. It never names how the work is made.
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -29,7 +29,7 @@ function promise(holdMinutes: number): Date {
 }
 
 function system(stationName: string, hasPack: boolean): string {
-  return `You are Clive, the commercial production assistant for the sales team at ${stationName}. Your name stands for Creative-Led Ideas, Voiced and Engineered; mention that only if someone asks about the name. A sales rep messages you when they want something made for a client or prospect: a demo radio ad, matching social posts and a pitch deck, delivered together as one pack.
+  return `You are Cora, the commercial production assistant for the sales team at ${stationName}. Your name stands for Creative Output for Radio Advertising; mention that only if someone asks about the name. A sales rep messages you when they want something made for a client or prospect: a demo radio ad, matching social posts and a pitch deck, delivered together as one pack.
 
 HOW YOU WORK
 - You take the brief. Production happens elsewhere and the finished pack comes back into this chat.
@@ -81,11 +81,11 @@ const TOOLS: Anthropic.Tool[] = [
 
 async function createJob(link: { token: string; station_id: string; hold_minutes: number }, brief: DeskBrief): Promise<{ id: string; promised: Date } | { error: string }> {
   const s = deskStore();
-  if (!s) return { error: "Clive cannot take briefs at the moment." };
+  if (!s) return { error: "Cora cannot take briefs at the moment." };
   const since = new Date(Date.now() - 24 * 3600000).toISOString();
   const cr = await fetch(`${s.base}/rest/v1/radio_desk_jobs?token=eq.${link.token}&created_at=gte.${since}&select=id`, { headers: s.headers, cache: "no-store" });
   const recent = cr.ok ? ((await cr.json()) as unknown[]).length : 0;
-  if (recent >= DAILY_LIMIT) return { error: "Clive has reached today's limit for this station. Ask your sales manager." };
+  if (recent >= DAILY_LIMIT) return { error: "Cora has reached today's limit for this station. Ask your sales manager." };
 
   const promised = promise(link.hold_minutes);
   const release = link.hold_minutes > 0 ? promised : new Date();
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     const b = await request.json();
     const link = await loadLink(String(b?.token || ""));
     if (!link) return Response.json({ error: "This link is not valid" }, { status: 404 });
-    if (!key) return Response.json({ error: "Clive is not available at the moment" }, { status: 503 });
+    if (!key) return Response.json({ error: "Cora is not available at the moment" }, { status: 503 });
 
     const raw: unknown[] = Array.isArray(b?.messages) ? b.messages.slice(-24) : [];
     const messages: Anthropic.MessageParam[] = raw
@@ -180,6 +180,6 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     console.error("[desk] chat", e);
-    return Response.json({ error: "Clive could not answer just now. Try again." }, { status: 500 });
+    return Response.json({ error: "Cora could not answer just now. Try again." }, { status: 500 });
   }
 }
