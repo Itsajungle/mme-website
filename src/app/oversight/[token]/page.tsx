@@ -20,16 +20,17 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   const [notes, setNotes] = useState<Record<string, { note: string; ident: string }>>({});
   const [filter, setFilter] = useState<"new" | "all">("new");
   const [recording, setRecording] = useState("");
+  const [saved, setSaved] = useState("");
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[] } | null>(null);
 
   async function sendTune(c: Client, blob: Blob, name: string) {
     const k = `${c.station_id}/${c.prospect_id}`;
-    setError(""); setBusy(k);
+    setError(""); setSaved(""); setBusy(k);
     const fd = new FormData();
     fd.append("token", token); fd.append("stationId", c.station_id); fd.append("prospectId", c.prospect_id); fd.append("file", blob, name);
     const r = await fetch("/api/oversight/motif", { method: "POST", body: fd });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) setError(d.error || "The tune did not save.");
+    if (!r.ok) setError(d.error || "The tune did not save."); else setSaved(k);
     await load(); setBusy("");
   }
 
@@ -114,6 +115,8 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                   <button disabled={working || (!!recording && recording !== k)} onClick={() => toggleRecord(c)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{recording === k ? "Stop and save" : c.motif_url ? "Record it again" : "Record my tune"}</button>
                   <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 opacity-80">Upload a voice memo<input type="file" accept="audio/*,video/mp4" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendTune(c, f, f.name); e.target.value = ""; }} /></label>
                   {recording === k && <span className="text-xs text-red-500">Recording…</span>}
+                  {working && recording !== k && <span className="text-xs opacity-70">Saving…</span>}
+                  {saved === k && !working && <span className="text-xs font-medium text-green-500">Saved. Play it back above to check.</span>}
                 </div>
               </div>
               {c.summary && <details className="mt-3 text-sm"><summary className="cursor-pointer opacity-70">What the rep told us</summary><p className="mt-2 whitespace-pre-line opacity-90">{c.summary}</p></details>}
