@@ -107,7 +107,8 @@ export async function runDeskJob(jobId: string): Promise<void> {
       brief.audience && `Aimed at: ${brief.audience}.`,
       brief.sound && `How they like to sound: ${brief.sound}.`,
       brief.changeNote && `Change asked for on the last version: ${brief.changeNote}.`,
-    ].filter(Boolean).join(" ").slice(0, sheet ? 3000 : 900);
+      "Never say a web address, phone number, price, date or place that is not written in this brief. If the brief gives no web address, do not say one.",
+    ].filter(Boolean).join(" ").slice(0, sheet ? 3200 : 1100);
     const gen = await runGenerate({
       advertiserName: brief.business, businessType: brief.sector || "Local business", keyMessage, duration: 30,
       tone: brief.tone, mode: "automated", stationId: station, voices: brief.style === "one" ? "one" : "two",

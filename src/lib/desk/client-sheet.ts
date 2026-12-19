@@ -77,11 +77,13 @@ async function readWebsite(raw: string): Promise<{ url: string; text: string } |
   if (!/^https?:$/.test(u.protocol) || !host.includes(".") || /^(localhost|.*\.(local|internal|lan|home|test))$/.test(host) || /^[\d.]+$/.test(host) || host.includes(":") || u.port) return null;
   const grab = async (url: string): Promise<string> => {
     try {
-      const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; station-research/1.0)", Accept: "text/html" } });
-      if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) return "";
+      const res = await fetch(url, { redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(12000), headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-GB,en;q=0.9" } });
+      if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) { console.error("[desk] website", url, res.status, res.headers.get("content-type")); return ""; }
       const html = (await res.text()).slice(0, 400000);
       return html.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
-    } catch { return ""; }
+    } catch (e) { console.error("[desk] website", url, e instanceof Error ? `${e.name}: ${e.message}` : e); return ""; }
   };
   const home = await grab(u.origin + (u.pathname === "/" ? "" : u.pathname));
   if (!home) return null;
@@ -159,7 +161,8 @@ RULES
     });
     if (!pr.ok) { console.error("[desk] prospect", pr.status, (await pr.text()).slice(0, 200)); return { error: "The client could not be saved. Try again in a moment." }; }
   }
-  const row = { station_id: inp.stationId, prospect_id: prospectId, business: inp.business.slice(0, 120), website: site?.url ?? null, form, sound, gaps, status: "draft", updated_at: new Date().toISOString() };
+  const given = inp.website.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").slice(0, 120);
+  const row = { station_id: inp.stationId, prospect_id: prospectId, business: inp.business.slice(0, 120), website: site?.url ?? (/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(given) ? given : null), form, sound, gaps, status: "draft", updated_at: new Date().toISOString() };
   const sr = await fetch(`${st.base}/rest/v1/radio_client_sheets?on_conflict=station_id,prospect_id`, { method: "POST", headers: { ...st.headers, Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
   const saved = sr.ok ? ((await sr.json())[0] as ClientSheet | undefined) : undefined;
   if (!saved) { console.error("[desk] sheet", sr.status); return { error: "The client sheet could not be saved. Try again in a moment." }; }
@@ -187,6 +190,7 @@ export async function countAd(stationId: string, prospectId: string): Promise<vo
 export function sheetSummary(sh: ClientSheet, forWriter = false): string {
   const f = sh.form, line = (label: string, v?: string) => (v ? `${label}: ${v}` : "");
   const out = [
+    line("Website", sh.website ? sh.website.replace(/^https?:\/\//i, "").replace(/^www\./i, "") : undefined),
     line("What they are", f.description), line("Where", f.locations), line("How they want to come over", f.tone_of_voice),
     line("Existing jingle, voice or strapline", f.existing_sound), line("Must include", f.mandatory_inclusions),
     line("Who buys now", f.current_customers), line("Who they want to reach", f.want_to_reach), line("Those people in real terms", f.audience_in_real_terms),
