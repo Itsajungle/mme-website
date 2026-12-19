@@ -5,7 +5,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
 import { generateJingle, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
-import { renderStudio, type RenderClip } from "@/lib/audio-engine/ffmpeg";
+import { renderStudio, resolveAudioUrl, type RenderClip } from "@/lib/audio-engine/ffmpeg";
+import { execFile } from "child_process";
 import { keepAudio } from "@/lib/audio-engine/store";
 import { CRA_SONIC_BRANDING } from "@/lib/radio/creative-principles";
 
@@ -213,7 +214,7 @@ export async function brandIdent(sh: ClientSheet, toneHint = "friendly"): Promis
   return "error" in r ? null : { url: r.url, duration: r.duration, proposed: true };
 }
 
-interface IdentPlan { form: string; music: string; lyrics: string; under: string; ending: string }
+interface IdentPlan { form: string; music: string; lyrics: string; under: string; ending: string; claps: number[] }
 
 /**
  * Designs the ident before anything is made, to the sonic branding chapter of the book: fit first. A football club
@@ -221,7 +222,7 @@ interface IdentPlan { form: string; music: string; lyrics: string; under: string
  * football-style chant with clapping (2 claps, 3 claps, 4 claps, Saltgate!) so much more like a football chant."
  */
 async function designIdent(sh: ClientSheet, instruction: string, toneHint: string): Promise<IdentPlan> {
-  const fallback: IdentPlan = { form: "sung name", music: `One clear, catchy sung phrase of the brand name. ${instruction || sh.sound?.music_style || "Warm and bright"}.`, lyrics: sh.business, under: "", ending: "" };
+  const fallback: IdentPlan = { form: "sung name", music: `One clear, catchy sung phrase of the brand name. ${instruction || sh.sound?.music_style || "Warm and bright"}.`, lyrics: sh.business, under: "", ending: "", claps: [] };
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return fallback;
   try {
@@ -246,19 +247,56 @@ Return JSON only:
 {"form": "a few words naming the form",
  "music": "for the composer: exactly what is heard, in order. Who voices it and how many, the rhythm written out beat by beat where it matters, tempo, any instruments or 'no instruments'. Claps, stomps and anything else performed in time belong here. Two or three sentences.",
  "lyrics": "the exact words voiced, normally just the short name the public says (a club called 'Saltgate Town FC' is chanted as 'Saltgate!')",
+ "claps": [the number of handclaps in each group, in order, when the form has a clapped rhythm: 2 claps, 3 claps, 4 claps is [2,3,4]. Otherwise an empty list],
  "under": "ONE real-world sound to run quietly under the ident, only if the rep asked for it or the form needs it, otherwise empty",
  "ending": "ONE short real-world sound to finish on, only if the rep asked for it or the form needs it, otherwise empty"}
 Never put music in "under" or "ending".`,
       messages: [{ role: "user", content: JSON.stringify({ brand: sh.business, known_about_them: sh.form ?? {}, agreed_sound: sh.sound ?? {}, tone: toneHint, current_ident: sh.ident_design ?? null, current_ident_is_the_clients_own_recording: sh.ident_source === "client", rep_request: instruction || "(none: design it from scratch)" }) }] });
     const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
     const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
-    const plan: IdentPlan = { form: s(j.form, 80), music: s(j.music, 700), lyrics: s(j.lyrics, 120), under: s(j.under, 160), ending: s(j.ending, 160) };
+    const plan: IdentPlan = { form: s(j.form, 80), music: s(j.music, 700), lyrics: s(j.lyrics, 120), under: s(j.under, 160), ending: s(j.ending, 160),
+      claps: Array.isArray(j.claps) ? j.claps.map((n) => Math.round(Number(n))).filter((n) => n >= 1 && n <= 6).slice(0, 5) : [] };
     console.log("[desk] ident design", JSON.stringify({ brand: sh.business, ...plan }));
     return plan.music ? plan : fallback;
   } catch (e) {
     console.error("[desk] ident design", e);
     return fallback;
   }
+}
+
+/** Where the sound starts and stops in a clip, in seconds, so a clap or a shout can be placed to the beat. */
+async function soundSpan(url: string): Promise<{ start: number; end: number }> {
+  const file = await resolveAudioUrl(url);
+  const pcm = await new Promise<Buffer>((ok, fail) =>
+    execFile("ffmpeg", ["-v", "error", "-i", file, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 }, (e, out) => (e ? fail(e) : ok(out as Buffer))));
+  const hop = 80, env: number[] = [];
+  for (let i = 0; i + hop * 2 <= pcm.length; i += hop * 2) { let t = 0; for (let k = 0; k < hop; k++) t += Math.abs(pcm.readInt16LE(i + k * 2)); env.push(t / hop); }
+  const top = Math.max(1, ...env), on = env.findIndex((v) => v > top * 0.15);
+  let off = env.length - 1; while (off > on && env[off] < top * 0.08) off--;
+  return { start: Math.max(0, on * 0.01 - 0.01), end: (off + 1) * 0.01 };
+}
+
+/**
+ * A terrace chant built to the beat: the claps are placed one by one so the count is exact (the music engine
+ * does not hold a clap pattern: asked for 2, 3, 4 it gave eight even claps), then the crowd shouts the name.
+ */
+async function clapChant(sh: ClientSheet, plan: IdentPlan): Promise<{ url: string; duration: number }> {
+  const name = plan.lyrics || sh.business;
+  const [clap, shout] = await Promise.all([
+    generateSoundEffect("One single loud handclap made by a crowd of about thirty football supporters clapping exactly once, all together, outdoors on a stadium terrace. Just one clap. No voices, no music.", 0.6),
+    generateJingle("A big crowd of football supporters on a stadium terrace shout one word together, once, loud and proud, the way a football chant ends. Shouted, not sung. No instruments, no music, no clapping. The shout comes straight away.", `${name.replace(/[!.]+$/, "")}!`, 5),
+  ]);
+  const [c, sp] = await Promise.all([soundSpan(clap.url), soundSpan(shout.url)]);
+  const q = 0.42, times: number[] = [];
+  let bar = 0.05;
+  for (const n of plan.claps) { const gap = n <= 2 ? q : q / 2; for (let k = 0; k < n; k++) times.push(bar + k * gap); bar += Math.max(2 * q, Math.ceil((n * gap) / q) * q); }
+  const shoutLen = Math.min(2.2, Math.max(1, sp.end - sp.start)), total = bar + shoutLen + 0.1;
+  const clips: RenderClip[] = times.map((t) => ({ audioUrl: clap.url, track: "claps", role: "sfx", start: t, offset: c.start, duration: Math.min(0.3, Math.max(0.12, c.end - c.start)), gain: 1, fadeIn: 0, fadeOut: 0.06 }));
+  clips.push({ audioUrl: shout.url, track: "shout", role: "jingle", start: bar, offset: sp.start, duration: shoutLen, gain: 1, fadeIn: 0, fadeOut: 0.3 });
+  const out = await renderStudio({ clips, tracks: [{ id: "claps", gain: 1 }, { id: "shout", gain: 1 }], totalDuration: total, loudness: -16, formats: ["mp3"], name: `${sh.business} chant` });
+  if (!out.mp3Url) throw new Error("chant did not render");
+  console.log("[desk] chant", JSON.stringify({ brand: sh.business, claps: plan.claps, clapTimes: times.map((t) => +t.toFixed(2)), shoutAt: +bar.toFixed(2), shoutLen: +shoutLen.toFixed(2), total: +total.toFixed(2) }));
+  return { url: out.mp3Url, duration: total };
 }
 
 /**
@@ -272,9 +310,10 @@ export async function changeIdent(sh: ClientSheet, instruction: string, toneHint
   const plan = await designIdent(sh, instruction, toneHint);
   try {
     const chant = /chant|crowd|terrace/i.test(plan.form);
+    const built = plan.claps.length ? await clapChant(sh, plan).catch((e) => { console.error("[desk] chant", e); return null; }) : null;
     const style = `A ${chant ? "five" : "four"} second sonic logo that closes a radio advertisement. ${plan.music} It starts immediately with no intro, and ends cleanly. Nothing else is heard.`;
     const [sung, under, ending] = await Promise.all([
-      generateJingle(style, plan.lyrics || sh.business, chant ? 6 : 5),
+      (built ?? generateJingle(style, plan.lyrics || sh.business, chant ? 6 : 5)),
       plan.under ? generateSoundEffect(`${plan.under}. Continuous, realistic, steady level, no music, no speech.`, 7).catch(() => null) : Promise.resolve(null),
       plan.ending ? generateSoundEffect(`${plan.ending}. One clean, realistic occurrence. No music, no speech.`, 2).catch(() => null) : Promise.resolve(null),
     ]);
