@@ -113,12 +113,13 @@ export async function produceSpot(o: {
   // 19 Dec 2026 (Peter): the ident must follow the last word at once. Spare time goes at the FRONT as a longer lead-in.
   const JOIN = 0.2, LEAD_MAX = 3.5;
   const identLen = logo ? Math.max(1, logo.duration || 4) : 0;
-  const longest = o.duration - lead - JOIN - identLen - 0.1;
-  const voice = logo ? await fitVoice(voiceRaw, longest, longest - (LEAD_MAX - lead)) : voiceRaw;
+  // Without an ident the last word still lands close to the end, leaving a short musical tail.
+  const longest = logo ? o.duration - lead - JOIN - identLen - 0.1 : o.duration - lead - 1.2;
+  const voice = await fitVoice(voiceRaw, longest, longest - (LEAD_MAX - lead));
   if (!music && !sfx && !logo && !amb) { await keep(voice.url); return { audioUrl: voice.url, mixed: false, duration: voice.duration }; }
 
   const logoLength = identLen;
-  const spare = logo ? longest - voice.duration : 0;
+  const spare = longest - voice.duration;
   const voiceStart = lead + Math.max(0, Math.min(spare, LEAD_MAX - lead));
   const voiceEnd = voiceStart + voice.duration;
   const logoStart = voiceEnd + (logo ? JOIN : 0.15);

@@ -188,12 +188,25 @@ export async function confirmSheet(stationId: string, prospectId: string, correc
  * A client's existing ident is used as it is. If they have none, one is proposed once and then reused,
  * so every ad for that client ends the same way.
  */
-export async function brandIdent(sh: ClientSheet): Promise<{ url: string; duration: number; proposed: boolean } | null> {
+/**
+ * A bare sheet for a business whose rep skipped the research, so that its ident has somewhere to live
+ * and every later ad for it ends the same way. It holds no facts and is not "confirmed".
+ */
+export async function holdingSheet(stationId: string, prospectId: string, business: string): Promise<ClientSheet | null> {
+  const st = store();
+  if (!st || !/^[a-zA-Z0-9-]{1,60}$/.test(prospectId)) return null;
+  await fetch(`${st.base}/rest/v1/radio_client_sheets?on_conflict=station_id,prospect_id`, {
+    method: "POST", headers: { ...st.headers, Prefer: "resolution=ignore-duplicates" },
+    body: JSON.stringify({ station_id: stationId, prospect_id: prospectId, business: business.slice(0, 120), form: {}, gaps: [], status: "draft" }) }).catch(() => null);
+  return loadSheet(stationId, prospectId);
+}
+
+export async function brandIdent(sh: ClientSheet, toneHint = "friendly"): Promise<{ url: string; duration: number; proposed: boolean } | null> {
   if (sh.ident_url) return { url: sh.ident_url, duration: Number(sh.ident_duration) || 4, proposed: sh.ident_source !== "client" };
   const st = store();
   if (!st || !process.env.ELEVENLABS_API_KEY) return null;
   try {
-    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${sh.sound?.music_style || "Warm and bright"}, ${sh.sound?.tone || "friendly"}. Starts straight on the vocal with no intro, and ends cleanly.`;
+    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${sh.sound?.music_style || "Warm and bright"}, ${sh.sound?.tone || toneHint}. Starts straight on the vocal with no intro, and ends cleanly.`;
     const made = await generateJingle(style, sh.business, 5);
     if (made.filename) await keepAudio(made.filename).catch(() => false);
     const duration = Math.min(6, Math.max(2, Number(made.duration) || 5));

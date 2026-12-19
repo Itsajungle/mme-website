@@ -209,7 +209,7 @@ export async function POST(request: Request) {
             const best = found.find((f) => f.sheet?.status === "confirmed") ?? found[0];
             if (found.length > 1 && !found.some((f) => f.name.toLowerCase() === str(input.business, 120).toLowerCase())) {
               out = `More than one match: ${found.map((f) => `${f.name}${f.location ? ` (${f.location})` : ""}`).join("; ")}. Ask the rep which one, then look it up again by its full name.`;
-            } else if (best.sheet) {
+            } else if (best.sheet && (best.sheet.status === "confirmed" || Object.keys(best.sheet.form ?? {}).length > 0)) {
               clientId = best.prospect_id; current = best.sheet;
               out = best.sheet.status === "confirmed"
                 ? `KNOWN CLIENT with a confirmed sheet (${best.sheet.ads_made} ad${best.sheet.ads_made === 1 ? "" : "s"} made). Follow STEP 2A.\nBusiness: ${best.name}\n${sheetSummary(best.sheet)}`

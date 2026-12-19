@@ -4,7 +4,7 @@
 import { randomUUID } from "crypto";
 import { runGenerate } from "@/lib/desk/run-generate";
 import { loadStationProfile } from "@/lib/radio/station-profile";
-import { brandIdent, countAd, loadSheet, sheetSummary } from "@/lib/desk/client-sheet";
+import { brandIdent, countAd, holdingSheet, loadSheet, sheetSummary } from "@/lib/desk/client-sheet";
 import { cleanBrand, makePostPicture, makeVideo, writeSocialPack, type Brand, type SocialPost } from "@/lib/radio/social-pack";
 
 export interface DeskBrief {
@@ -94,9 +94,11 @@ export async function runDeskJob(jobId: string): Promise<void> {
     }
 
     // 2. The demo ad. A confirmed client sheet shapes it; an unconfirmed one is not used.
-    const found = brief.prospectId ? await loadSheet(station, prospectId) : null;
+    const found = await loadSheet(station, prospectId);
     const sheet = found?.status === "confirmed" ? found : null;
-    const ident = sheet ? await brandIdent(sheet) : null;
+    // 19 Dec 2026 (Peter): every ad closes on a brand ident, including a "just make it" ad with no research.
+    const identHolder = found ?? (await holdingSheet(station, prospectId, brief.business));
+    const ident = identHolder ? await brandIdent(identHolder, brief.tone) : null;
     const KIND: Record<string, string> = {
       carry_on: "This continues their current advertising: keep the same style, voice and feel as before.",
       one_off: "This is a one-off offer or event: lead with it, and keep their established sound.",
