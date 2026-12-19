@@ -115,10 +115,11 @@ export async function writeRadioScript(body: Record<string, any>): Promise<Write
     }
     // 19 Dec 2026: when the ad closes on the brand's own ident, the words must leave room for it inside the slot.
     const identSeconds = Math.min(8, Math.max(0, Number(closingIdentSeconds) || 0));
-    const room = identSeconds ? Math.max(0.5, (Number(durationStr) - identSeconds - 1.05) / (Number(durationStr) - 1.4)) : 1;
-    const target = identSeconds
-      ? { min: Math.max(8, Math.round(baseTarget.max * room) - 5), max: Math.max(12, Math.round(baseTarget.max * room)), label: baseTarget.label }
-      : baseTarget;
+    // Measured 19 Dec: a single read runs at about 2.8 words a second, a played scene at about 2.5.
+    // The voice has the slot, less a short lead-in, the ident and the join.
+    const speakFor = Number(durationStr) - identSeconds - 1.7;
+    const most = Math.max(12, Math.round(speakFor * (voices === "two" ? 2.5 : 2.8)));
+    const target = identSeconds ? { min: Math.max(8, most - 5), max: most, label: baseTarget.label } : baseTarget;
 
     const locationText = locations?.length
       ? locations.map((l: { name: string; address: string }) => `${l.name}, ${l.address}`).join("; ")

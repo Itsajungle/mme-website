@@ -101,7 +101,8 @@ export async function produceSpot(o: {
   const voiceEnd = voiceStart + voice.duration;
   const logoStart = voiceEnd + (logo ? JOIN : 0.15);
   if (logo) console.log("[produce-spot] ident join", `voice ${voice.duration.toFixed(2)}s starts ${voiceStart.toFixed(2)}, ident at ${logoStart.toFixed(2)} for ${logoLength.toFixed(2)}, slot ${o.duration}`);
-  const total = logo ? Math.max(o.duration, logoStart + logoLength + 0.1) : Math.max(o.duration, voiceEnd + 1.2);
+  // With an ident the ad ends when the ident ends: never dead air after it.
+  const total = logo ? logoStart + logoLength + 0.1 : Math.max(o.duration, voiceEnd + 1.2);
 
   const clips: RenderClip[] = [
     { audioUrl: voice.url, track: "voice-1", role: "voice", start: voiceStart, offset: 0, duration: voice.duration, gain: 1, fadeIn: 0, fadeOut: 0.05 },
