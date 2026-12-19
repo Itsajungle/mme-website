@@ -226,7 +226,7 @@ export function sheetSummary(sh: ClientSheet, forWriter = false): string {
   ].filter(Boolean);
   if (sh.sound) {
     out.push(forWriter
-      ? `Agreed sound: ${sh.sound.tone} tone; ${sh.sound.voice_style || "voice to suit"}; music ${sh.sound.music_style || "to suit"}.`
+      ? `Agreed sound: ${sh.sound.tone} tone; ${sh.sound.voice_style || "voice to suit"}; music ${sh.sound.music_style || "to suit"}.${sh.sound.sfx.length ? ` Sounds that belong to this business: ${sh.sound.sfx.join(", ")} (use one only if this script's scene calls for it).` : ""}`
       : `Proposed sound: ${sh.sound.tone} tone, ${sh.sound.voice_gender === "either" ? "" : sh.sound.voice_gender + " "}voice (${sh.sound.voice_style}), music: ${sh.sound.music_style}${sh.sound.sfx.length ? ", effects: " + sh.sound.sfx.join(" and ") : ""}, ${sh.sound.ad_style === "two" ? "a short scene between characters" : "a single voice"}. Why: ${sh.sound.reasoning}`);
   }
   return out.join("\n");

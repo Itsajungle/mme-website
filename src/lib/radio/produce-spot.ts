@@ -49,6 +49,22 @@ export function spokenText(script: string): string {
     .trim();
 }
 
+/**
+ * The effects the SCRIPT asks for (19 Dec 2026): one ambience under the whole ad and one spot effect before the
+ * first word. Nothing is added that the script did not write, so every sound belongs to the brand and the scene.
+ */
+export function scriptSfx(segments: { type: string; direction?: string }[]): { spot: string; spotSeconds: number; ambience: string } {
+  const isAmb = (d: string) => /^\s*\[?\s*(AMBIENCE|ATMOS|ATMOSPHERE|BACKGROUND)\b/i.test(d) || /under throughout|throughout|in the background/i.test(d);
+  const clean = (d: string) => d.replace(/^\s*\[\s*/, "").replace(/\]\s*$/, "").replace(/^(SFX|AMBIENCE|ATMOS|ATMOSPHERE|BACKGROUND)\s*:?\s*/i, "")
+    .replace(/\s*[—–-]\s*(\d+(\.\d+)?\s*s(ec(ond)?s?)?|under\b.*|throughout\b.*)\s*$/i, "").trim().slice(0, 200);
+  const firstVoice = segments.findIndex((s) => s.type === "voice");
+  const cues = segments.map((s, i) => ({ i, d: String(s.direction ?? "") })).filter((c) => segments[c.i].type === "sfx" && c.d.trim());
+  const amb = cues.find((c) => isAmb(c.d));
+  const spot = cues.find((c) => !isAmb(c.d) && (firstVoice < 0 || c.i < firstVoice));
+  const secs = spot ? Number((spot.d.match(/(\d+(?:\.\d+)?)\s*s/i) || [])[1]) : 0;
+  return { spot: spot ? clean(spot.d) : "", spotSeconds: Math.min(4, Math.max(1, secs || 2.5)), ambience: amb ? clean(amb.d) : "" };
+}
+
 export interface ProducedSpot {
   audioUrl: string;
   mixed: boolean; // false when only the voice could be made
@@ -65,6 +81,8 @@ export async function produceSpot(o: {
   businessType: string;
   musicStyle: string;
   sfx: string[];
+  sfxSeconds?: number;   // length of the opening spot effect
+  ambience?: string;     // a sound that runs quietly under the whole ad
   name: string;
 }): Promise<ProducedSpot> {
   const text = spokenText(o.script);
@@ -72,7 +90,7 @@ export async function produceSpot(o: {
   if (!text && !conversation) throw new Error("There are no spoken words in the script");
 
   // The voice is required. Music and effects are added when they can be made.
-  const [voiceRaw, music, sfx] = await Promise.all([
+  const [voiceRaw, music, sfx, amb] = await Promise.all([
     conversation
       ? generateDialogue(o.dialogue as { text: string; voiceId: string }[], { stability: 0.75 })
       : generateSpeech(text, o.voiceId, { stability: 0.75 }),
@@ -81,11 +99,15 @@ export async function produceSpot(o: {
       o.duration + 4
     ).catch((e) => { console.error("[produce-spot] music", e); return null; }),
     o.sfx[0]
-      ? generateSoundEffect(`${o.sfx[0]} sound effect for radio ad`, 3).catch((e) => { console.error("[produce-spot] sfx", e); return null; })
+      ? generateSoundEffect(`${o.sfx[0]}. A clean, realistic recording of exactly that sound. No music, no speech.`, o.sfxSeconds ?? 3).catch((e) => { console.error("[produce-spot] sfx", e); return null; })
+      : Promise.resolve(null),
+    o.ambience
+      ? generateSoundEffect(`${o.ambience}. Continuous realistic background ambience, steady level, no music, no words that can be made out.`, Math.min(22, o.duration)).catch((e) => { console.error("[produce-spot] ambience", e); return null; })
       : Promise.resolve(null),
   ]);
 
   const logo = o.sonicLogo && o.sonicLogo.url ? o.sonicLogo : null;
+  console.log("[produce-spot] effects", JSON.stringify({ spot: o.sfx[0] || null, spotMade: !!sfx, ambience: o.ambience || null, ambienceMade: !!amb, ambienceSeconds: amb?.duration ?? 0 }));
   // With a closing ident, the voice must end in time for the ident to finish inside the slot.
   const lead = sfx ? 1.5 : 0.8;
   // 19 Dec 2026 (Peter): the ident must follow the last word at once. Spare time goes at the FRONT as a longer lead-in.
@@ -93,7 +115,7 @@ export async function produceSpot(o: {
   const identLen = logo ? Math.max(1, logo.duration || 4) : 0;
   const longest = o.duration - lead - JOIN - identLen - 0.1;
   const voice = logo ? await fitVoice(voiceRaw, longest, longest - (LEAD_MAX - lead)) : voiceRaw;
-  if (!music && !sfx && !logo) { await keep(voice.url); return { audioUrl: voice.url, mixed: false, duration: voice.duration }; }
+  if (!music && !sfx && !logo && !amb) { await keep(voice.url); return { audioUrl: voice.url, mixed: false, duration: voice.duration }; }
 
   const logoLength = identLen;
   const spare = logo ? longest - voice.duration : 0;
@@ -109,13 +131,21 @@ export async function produceSpot(o: {
   ];
   // With a sonic logo the bed bows out as the logo comes in, so the two pieces of music never fight.
   if (music) clips.push({ audioUrl: music.url, track: "bed", role: "bed", start: 0, offset: 0, duration: logo ? logoStart + 0.6 : total, gain: 0.4, fadeIn: 0, fadeOut: 1 });
-  if (sfx) clips.push({ audioUrl: sfx.url, track: "sfx-1", role: "sfx", start: 0.2, offset: 0, duration: Math.min(3, sfx.duration || 3), gain: 0.5, fadeIn: 0, fadeOut: 0.1 });
+  if (sfx) clips.push({ audioUrl: sfx.url, track: "sfx-1", role: "sfx", start: 0.2, offset: 0, duration: Math.min(o.sfxSeconds ?? 3, sfx.duration || 3), gain: 0.5, fadeIn: 0, fadeOut: 0.1 });
+  if (amb) {
+    // The ambience sits low under everything and bows out as the ident (or the end) arrives. It repeats with a soft overlap if the ad is longer than it.
+    const until = logo ? logoStart + 0.3 : total, len = Math.max(2, amb.duration || 10);
+    for (let t = 0; t < until - 0.5; t += len - 0.8) {
+      clips.push({ audioUrl: amb.url, track: "amb", role: "sfx", start: t, offset: 0, duration: Math.min(len, until - t), gain: 0.32, fadeIn: t === 0 ? 0.3 : 0.8, fadeOut: 0.8 });
+    }
+  }
   if (logo) clips.push({ audioUrl: logo.url, track: "jingle", role: "jingle", start: logoStart, offset: 0, duration: logoLength, gain: 1, fadeIn: 0, fadeOut: 0.1 });
 
   const tracks: RenderTrack[] = [
     { id: "voice-1", gain: 1 },
     { id: "bed", gain: 0.6, duckUnderVoice: true, duckDepth: 0.7 },
     { id: "sfx-1", gain: 1 },
+    { id: "amb", gain: 1, duckUnderVoice: true, duckDepth: 0.4 },
     { id: "jingle", gain: 1 },
   ];
 

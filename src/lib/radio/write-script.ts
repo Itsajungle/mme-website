@@ -141,6 +141,14 @@ MARKET: ${market === "uk" ? "United Kingdom. British English, pounds sterling, B
 
 ${station ? `\nTHE STATION THIS AD AIRS ON. Use it to choose local references and to pitch the tone at the people listening. Never name the station in the ad and never quote audience figures.\n${station}\n` : ""}
 ${voices === "two" ? CONVERSATION_BRIEF : ""}
+SOUND EFFECTS (these rules replace any earlier guidance on effects). Peter Stone's rule: every sound must truly reflect this brand, product or service and the scene this script plays out.
+- Never a generic whoosh, chime, ding, sting, swoosh or transition. Never a sound that merely suggests a mood.
+- AMBIENCE: when the ad happens somewhere, you may set ONE ambience that runs quietly under the whole ad (a bar: glasses clinking and a background of chatter and laughter; a match: the crowd; a harbour: gulls and water; a kitchen; a garage). Write it as the FIRST segment: { "type": "sfx", "direction": "[AMBIENCE: exactly what is heard — under throughout]" }.
+- SPOT EFFECT: you may use ONE spot effect, only at the very start before the first word, and only if the opening line depends on it: { "type": "sfx", "direction": "[SFX: exactly what is heard — 2s]" }. No effects in the middle or at the end of the ad.
+- Describe the sound itself in plain words: what makes it and where ("a pint glass set down on a wooden bar"), so it can be matched from a sound library. One sound per cue.
+- If no sound truly belongs, use none. A clean voice over music is better than a wrong effect.
+- Write at most one music cue, at the start.
+
 WORD COUNT TARGET: ${target.min}–${target.max} words of spoken copy (voice segments only).
 This is a ${durationStr}-second ad. You MUST land within ${target.min}–${target.max} words. Count carefully before responding.`;
 

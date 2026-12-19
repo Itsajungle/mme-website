@@ -5,7 +5,7 @@ import { evaluateConcept } from "@/lib/kova";
 import { generateScript, type GeneratedScript, type ScriptSegment } from "@/lib/audio-engine/script-generator";
 import { localeForStation } from "@/lib/demo-locale";
 import { writeRadioScript } from "@/lib/radio/write-script";
-import { produceSpot } from "@/lib/radio/produce-spot";
+import { produceSpot, scriptSfx } from "@/lib/radio/produce-spot";
 import { loadStationProfile } from "@/lib/radio/station-profile";
 import { reviewScript, scoreFromReview } from "@/lib/radio/review-script";
 import { UK_VOICE_ROSTER, UK_TONE_VOICE_MAP } from "@/lib/audio-engine/uk-voices";
@@ -213,7 +213,9 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
     const sheetVoice = ofGender.length ? (ofGender.find((v) => v.id === byTone.id) ?? ofGender[Math.floor(Math.random() * ofGender.length)]) : undefined;
     const voice = (chosenVoice ?? sheetVoice ?? byTone) as (typeof VOICE_ROSTER)[number];
     const musicStyle = wants.musicStyle?.trim() || selectMusicGenre(body.tone, body.businessType);
-    const sfxSpots = wants.sfx?.length ? wants.sfx.slice(0, 2) : selectSfxSpots(body.businessType);
+    const fromScript = scriptSfx(generated.segments);
+    const sfxSpots = [fromScript.ambience, fromScript.spot].filter(Boolean);
+    void selectSfxSpots;
 
     // For HYBRID mode: return script only, no audio
     if (body.mode === "hybrid") {
@@ -283,7 +285,9 @@ export async function runGenerate(body: GenerateRequest): Promise<Response> {
         tone: body.tone,
         businessType: body.businessType,
         musicStyle,
-        sfx: sfxSpots,
+        sfx: fromScript.spot ? [fromScript.spot] : [],
+        sfxSeconds: fromScript.spotSeconds,
+        ambience: fromScript.ambience,
         name: `${body.advertiserName} demo ad`,
       });
       audioUrl = spot.audioUrl;
