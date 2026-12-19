@@ -4,6 +4,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
+import { generateJingle } from "@/lib/audio-engine/elevenlabs-engine";
+import { keepAudio } from "@/lib/audio-engine/store";
 
 export const FORM_FIELDS = {
   description: "What the business is and sells, in a sentence or two",
@@ -39,6 +41,7 @@ export interface ClientSheet {
   station_id: string; prospect_id: string; business: string; website: string | null;
   form: Partial<Record<FormKey, string>>; sound: Sound | null; gaps: string[];
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
+  ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
 }
 
 function store() {
@@ -178,6 +181,29 @@ export async function confirmSheet(stationId: string, prospectId: string, correc
   const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, {
     method: "PATCH", headers: { ...st.headers, Prefer: "return=representation" }, body: JSON.stringify({ status: "confirmed", corrections: merged, updated_at: new Date().toISOString() }) });
   return r.ok ? ((await r.json())[0] as ClientSheet | undefined) ?? null : null;
+}
+
+/**
+ * The brand's own short ident, which closes every ad for them (the book: "End every ad on it").
+ * A client's existing ident is used as it is. If they have none, one is proposed once and then reused,
+ * so every ad for that client ends the same way.
+ */
+export async function brandIdent(sh: ClientSheet): Promise<{ url: string; duration: number; proposed: boolean } | null> {
+  if (sh.ident_url) return { url: sh.ident_url, duration: Number(sh.ident_duration) || 4, proposed: sh.ident_source !== "client" };
+  const st = store();
+  if (!st || !process.env.ELEVENLABS_API_KEY) return null;
+  try {
+    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${sh.sound?.music_style || "Warm and bright"}, ${sh.sound?.tone || "friendly"}. Starts straight on the vocal with no intro, and ends cleanly.`;
+    const made = await generateJingle(style, sh.business, 5);
+    if (made.filename) await keepAudio(made.filename).catch(() => false);
+    const duration = Math.min(6, Math.max(2, Number(made.duration) || 5));
+    await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, {
+      method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: made.url, ident_duration: duration, ident_source: "proposed", updated_at: new Date().toISOString() }) });
+    return { url: made.url, duration, proposed: true };
+  } catch (e) {
+    console.error("[desk] ident", e);
+    return null;
+  }
 }
 
 export async function countAd(stationId: string, prospectId: string): Promise<void> {

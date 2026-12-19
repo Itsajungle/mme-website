@@ -63,9 +63,10 @@ export async function POST(request: Request) {
     const reviewing = reviewScript(body.editedScript, "the advertiser");
 
     try {
-      const stationProfile = await loadStationProfile(String(body.stationId || ""));
+      void (await loadStationProfile(String(body.stationId || "")));
       const spot = await produceSpot({
-        sonicLogo: stationProfile?.sonicLogoOnSpecAds && stationProfile.sonicLogoUrl ? { url: stationProfile.sonicLogoUrl, duration: stationProfile.sonicLogoDuration } : undefined,
+        // 19 Dec 2026 (Peter): an ad closes on the BRAND's own short ident, never the station's jingle.
+        sonicLogo: undefined,
         script: body.editedScript,
         voiceId: body.voiceId,
         duration: body.duration ?? 30,

@@ -4,7 +4,7 @@
 import { randomUUID } from "crypto";
 import { runGenerate } from "@/lib/desk/run-generate";
 import { loadStationProfile } from "@/lib/radio/station-profile";
-import { countAd, loadSheet, sheetSummary } from "@/lib/desk/client-sheet";
+import { brandIdent, countAd, loadSheet, sheetSummary } from "@/lib/desk/client-sheet";
 import { cleanBrand, makePostPicture, makeVideo, writeSocialPack, type Brand, type SocialPost } from "@/lib/radio/social-pack";
 
 export interface DeskBrief {
@@ -30,6 +30,8 @@ export interface DeskResult {
   posts: { where: string; title: string; caption: string; imageUrl: string }[];
   videoUrl: string;
   deckUrl: string;
+  identUrl?: string;
+  identProposed?: boolean;
 }
 
 export function deskStore() {
@@ -94,6 +96,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
     // 2. The demo ad. A confirmed client sheet shapes it; an unconfirmed one is not used.
     const found = brief.prospectId ? await loadSheet(station, prospectId) : null;
     const sheet = found?.status === "confirmed" ? found : null;
+    const ident = sheet ? await brandIdent(sheet) : null;
     const KIND: Record<string, string> = {
       carry_on: "This continues their current advertising: keep the same style, voice and feel as before.",
       one_off: "This is a one-off offer or event: lead with it, and keep their established sound.",
@@ -107,12 +110,14 @@ export async function runDeskJob(jobId: string): Promise<void> {
       brief.audience && `Aimed at: ${brief.audience}.`,
       brief.sound && `How they like to sound: ${brief.sound}.`,
       brief.changeNote && `Change asked for on the last version: ${brief.changeNote}.`,
+      ident ? "The ad closes on the brand's own short sung ident, which sings the brand name. So the spoken copy must be about four seconds shorter than usual, and must not finish by saying the brand name: lead into the ident instead." : "",
       "Never say a web address, phone number, price, date or place that is not written in this brief. If the brief gives no web address, do not say one.",
     ].filter(Boolean).join(" ").slice(0, sheet ? 3200 : 1100);
     const gen = await runGenerate({
       advertiserName: brief.business, businessType: brief.sector || "Local business", keyMessage, duration: 30,
       tone: brief.tone, mode: "automated", stationId: station, voices: brief.style === "one" ? "one" : "two",
       ...(sheet?.sound ? { musicStyle: sheet.sound.music_style, sfx: sheet.sound.sfx, voiceGender: sheet.sound.voice_gender } : {}),
+      ...(ident ? { brandIdent: { url: ident.url, duration: ident.duration } } : {}),
     } as Parameters<typeof runGenerate>[0]);
     const ad = await gen.json().catch(() => ({}));
     if (!gen.ok || !ad?.audioUrl) return fail(String(ad?.error || "The demo ad could not be made"));
@@ -178,6 +183,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
       posts: posts.map((p) => ({ where: p.where, title: p.title, caption: p.caption, imageUrl: serve(p.image_file) })),
       videoUrl: serve(video),
       deckUrl: `/pitch/${token}`,
+      ...(ident ? { identUrl: ident.url, identProposed: ident.proposed } : {}),
     };
     await patchJob(jobId, { status: "ready", ready_at: new Date().toISOString(), result, prospect_id: prospectId });
     if (sheet) await countAd(station, prospectId);

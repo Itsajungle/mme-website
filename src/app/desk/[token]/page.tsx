@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 interface Pack {
   business: string; line: string; audioUrl: string; script: string;
   posts: { where: string; title: string; caption: string; imageUrl: string }[];
-  videoUrl: string; deckUrl: string;
+  videoUrl: string; deckUrl: string; identUrl?: string; identProposed?: boolean;
 }
 type Item =
   | { kind: "text"; role: "user" | "assistant"; content: string }
@@ -36,6 +36,13 @@ function PackCard({ pack }: { pack: Pack }) {
           </>
         )}
       </div>
+      {pack.identUrl && (
+        <div className="border-b border-border px-4 py-3">
+          <p className="mb-2 text-sm font-medium text-text">{pack.identProposed ? "Proposed brand ident" : "Their brand ident"}</p>
+          <audio src={pack.identUrl} controls preload="none" className="w-full" />
+          <p className="mt-1 text-xs text-text-muted">{pack.identProposed ? "A short sung ident of their name, which closes the ad. Every ad for them will end on it." : "Closes every ad for them."}</p>
+        </div>
+      )}
       {(pack.posts.length > 0 || pack.videoUrl) && (
         <div className="border-b border-border px-4 py-3">
           <p className="mb-2 flex items-center gap-2 text-sm font-medium text-text"><Film size={15} className="text-accent" /> Social pack</p>

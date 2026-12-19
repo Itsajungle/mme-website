@@ -266,10 +266,11 @@ export async function POST(request: Request) {
         }));
       }
 
-      const stationProfile = await loadStationProfile(String(body.stationId || ""));
+      void (await loadStationProfile(String(body.stationId || "")));
       const spot = await produceSpot({
         dialogue,
-        sonicLogo: stationProfile?.sonicLogoOnSpecAds && stationProfile.sonicLogoUrl ? { url: stationProfile.sonicLogoUrl, duration: stationProfile.sonicLogoDuration } : undefined,
+        // 19 Dec 2026 (Peter): an ad closes on the BRAND's own short ident, never the station's jingle.
+        sonicLogo: undefined,
         script: generated.segments.filter((s) => s.type === "voice").map((s) => s.text).join(" "),
         voiceId: voice.id,
         duration: body.duration,

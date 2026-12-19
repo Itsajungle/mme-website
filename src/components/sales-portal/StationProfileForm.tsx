@@ -154,10 +154,7 @@ export function StationProfileForm({ stationId, stationName }: { stationId: stri
             </button>
           )}
           <input ref={file} type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadLogo(f); }} />
-          <label className="flex items-center gap-2 text-xs text-text-secondary">
-            <input type="checkbox" checked={p.sonicLogoOnSpecAds} onChange={(e) => set("sonicLogoOnSpecAds", e.target.checked)} />
-            Close quick demo ads with it
-          </label>
+          <p className="text-xs text-text-muted">Played on the pitch deck as the sound of the station. Ads close on the advertiser&apos;s own ident, never the station&apos;s.</p>
         </div>
 
         <div className={card}>
