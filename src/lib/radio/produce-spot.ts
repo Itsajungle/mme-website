@@ -3,6 +3,13 @@
 
 import { generateSpeech, generateDialogue, generateMusic, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, type RenderClip, type RenderTrack } from "@/lib/audio-engine/ffmpeg";
+import { keepAudio } from "@/lib/audio-engine/store";
+
+/** Store a finished ad the moment it is made, so a site restart cannot lose it. */
+async function keep(url: string): Promise<void> {
+  const name = decodeURIComponent((url.split("file=")[1] || "").split("&")[0]);
+  if (name) await keepAudio(name).catch(() => false);
+}
 
 /** The words a voice should read: production cues, labels and quote marks removed. */
 export function spokenText(script: string): string {
@@ -52,7 +59,7 @@ export async function produceSpot(o: {
   ]);
 
   const logo = o.sonicLogo && o.sonicLogo.url ? o.sonicLogo : null;
-  if (!music && !sfx && !logo) return { audioUrl: voice.url, mixed: false, duration: voice.duration };
+  if (!music && !sfx && !logo) { await keep(voice.url); return { audioUrl: voice.url, mixed: false, duration: voice.duration }; }
 
   const voiceStart = sfx ? 1.5 : 0.8;
   const voiceEnd = voiceStart + voice.duration;
@@ -77,9 +84,10 @@ export async function produceSpot(o: {
 
   try {
     const out = await renderStudio({ clips, tracks, totalDuration: total, loudness: -16, formats: ["mp3"], name: o.name });
-    if (out.mp3Url) return { audioUrl: out.mp3Url, mixed: true, duration: total };
+    if (out.mp3Url) { await keep(out.mp3Url); return { audioUrl: out.mp3Url, mixed: true, duration: total }; }
   } catch (e) {
     console.error("[produce-spot] mix", e);
   }
+  await keep(voice.url);
   return { audioUrl: voice.url, mixed: false, duration: voice.duration };
 }
