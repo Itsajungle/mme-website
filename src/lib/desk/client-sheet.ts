@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { generateJingle, generateSoundEffect } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, type RenderClip } from "@/lib/audio-engine/ffmpeg";
 import { keepAudio } from "@/lib/audio-engine/store";
+import { CRA_SONIC_BRANDING } from "@/lib/radio/creative-principles";
 
 export const FORM_FIELDS = {
   description: "What the business is and sells, in a sentence or two",
@@ -43,6 +44,7 @@ export interface ClientSheet {
   form: Partial<Record<FormKey, string>>; sound: Sound | null; gaps: string[];
   status: "draft" | "confirmed"; corrections: string | null; ads_made: number;
   ident_url: string | null; ident_duration: number | null; ident_source: "client" | "proposed" | null;
+  ident_design?: { form?: string; music?: string; lyrics?: string; under?: string; ending?: string } | null;
   ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
 }
 
@@ -207,17 +209,55 @@ export async function brandIdent(sh: ClientSheet, toneHint = "friendly"): Promis
   if (sh.ident_url) return { url: sh.ident_url, duration: Number(sh.ident_duration) || 4, proposed: sh.ident_source !== "client" };
   const st = store();
   if (!st || !process.env.ELEVENLABS_API_KEY) return null;
+  const r = await changeIdent(sh, "", toneHint);
+  return "error" in r ? null : { url: r.url, duration: r.duration, proposed: true };
+}
+
+interface IdentPlan { form: string; music: string; lyrics: string; under: string; ending: string }
+
+/**
+ * Designs the ident before anything is made, to the sonic branding chapter of the book: fit first. A football club
+ * gets a terrace chant with claps, not a pleasant sung jingle. Peter, 19 Dec 2026: "Saltgate Town might have a
+ * football-style chant with clapping (2 claps, 3 claps, 4 claps, Saltgate!) so much more like a football chant."
+ */
+async function designIdent(sh: ClientSheet, instruction: string, toneHint: string): Promise<IdentPlan> {
+  const fallback: IdentPlan = { form: "sung name", music: `One clear, catchy sung phrase of the brand name. ${instruction || sh.sound?.music_style || "Warm and bright"}.`, lyrics: sh.business, under: "", ending: "" };
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return fallback;
   try {
-    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${sh.sound?.music_style || "Warm and bright"}, ${sh.sound?.tone || toneHint}. Starts straight on the vocal with no intro, and ends cleanly.`;
-    const made = await generateJingle(style, sh.business, 5);
-    if (made.filename) await keepAudio(made.filename).catch(() => false);
-    const duration = Math.min(6, Math.max(2, Number(made.duration) || 5));
-    await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, {
-      method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: made.url, ident_duration: duration, ident_source: "proposed", updated_at: new Date().toISOString() }) });
-    return { url: made.url, duration, proposed: true };
+    const client = new Anthropic({ apiKey: key });
+    const res = await client.messages.create({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6", max_tokens: 700,
+      system: `You design a brand's sonic brand trigger: the three to five second ident that closes every one of its radio ads. You work to this book.
+
+${CRA_SONIC_BRANDING}
+
+FIT COMES FIRST. The ident must come from the brand's own world. Someone in the next room, catching nothing else, should know what kind of business it is from the sound alone. The better the fit between a brand and its sound, the higher the recall. Never default to a pleasant sung jingle. Choose the FORM that fits this brand:
+- CROWD CHANT: sports clubs, supporters' bars, anything tribal. A crowd of ordinary voices on a terrace, with handclaps in a football rhythm, then everyone shouts the name together. The classic pattern is: clap clap, (beat), clap-clap-clap, (beat), clap-clap-clap-clap, then the name shouted. No band, no instruments, no singer. It is a chant, not a song.
+- SUNG STRAPLINE: shops, food, family and high street brands. A short sung line of the name, in the musical style of the brand's customers.
+- GROUP SING: pubs, venues, community brands. A few friends singing the name together, as they would in the room.
+- MOTIF AND NAME: professional and financial services, health, anything where restraint is the fit. Three or four distinctive notes on one fitting instrument, then the name, sung softly or spoken.
+- SIGNATURE SOUND AND NAME: trades and brands with a sound of their own. That real sound, then the name sung or spoken.
+- Any other form, if it fits better.
+Choose deliberately: it will be associated with the brand for years. It must be simple enough to remember after one hearing.
+
+If the rep has asked for something, their request decides. Keep everything about the current ident that they did not ask to change. If they describe a rhythm or pattern, write it out exactly as they gave it.
+
+Return JSON only:
+{"form": "a few words naming the form",
+ "music": "for the composer: exactly what is heard, in order. Who voices it and how many, the rhythm written out beat by beat where it matters, tempo, any instruments or 'no instruments'. Claps, stomps and anything else performed in time belong here. Two or three sentences.",
+ "lyrics": "the exact words voiced, normally just the short name the public says (a club called 'Saltgate Town FC' is chanted as 'Saltgate!')",
+ "under": "ONE real-world sound to run quietly under the ident, only if the rep asked for it or the form needs it, otherwise empty",
+ "ending": "ONE short real-world sound to finish on, only if the rep asked for it or the form needs it, otherwise empty"}
+Never put music in "under" or "ending".`,
+      messages: [{ role: "user", content: JSON.stringify({ brand: sh.business, known_about_them: sh.form ?? {}, agreed_sound: sh.sound ?? {}, tone: toneHint, current_ident: sh.ident_design ?? null, current_ident_is_the_clients_own_recording: sh.ident_source === "client", rep_request: instruction || "(none: design it from scratch)" }) }] });
+    const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
+    const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    const plan: IdentPlan = { form: s(j.form, 80), music: s(j.music, 700), lyrics: s(j.lyrics, 120), under: s(j.under, 160), ending: s(j.ending, 160) };
+    console.log("[desk] ident design", JSON.stringify({ brand: sh.business, ...plan }));
+    return plan.music ? plan : fallback;
   } catch (e) {
-    console.error("[desk] ident", e);
-    return null;
+    console.error("[desk] ident design", e);
+    return fallback;
   }
 }
 
@@ -226,30 +266,19 @@ export async function brandIdent(sh: ClientSheet, toneHint = "friendly"): Promis
  * seagull at the end"). The request is split into the music and up to two real sounds, which are layered on:
  * one under the ident and one at its end. The ident it replaces is kept, so it can be put back.
  */
-export async function changeIdent(sh: ClientSheet, instruction: string): Promise<{ url: string; duration: number } | { error: string }> {
+export async function changeIdent(sh: ClientSheet, instruction: string, toneHint = ""): Promise<{ url: string; duration: number } | { error: string }> {
   const st = store(), key = process.env.ANTHROPIC_API_KEY;
   if (!st || !key || !process.env.ELEVENLABS_API_KEY) return { error: "Idents cannot be made at the moment." };
-  let plan = { music: "", under: "", ending: "" };
+  const plan = await designIdent(sh, instruction, toneHint);
   try {
-    const client = new Anthropic({ apiKey: key });
-    const res = await client.messages.create({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6", max_tokens: 400,
-      system: `A radio producer is asked to make or adjust a brand's short sung ident (a sonic logo of about four seconds that sings the brand name). Split the request into JSON only: {"music": "how the sung ident itself should sound: style, feel, tempo, who sings. No sound effects here.", "under": "ONE real-world sound to run quietly under the ident, or empty", "ending": "ONE short real-world sound to finish on, or empty"}. Use only what the request asks for. Describe each sound plainly, as it would be found in a sound library. Never include music in "under" or "ending".`,
-      messages: [{ role: "user", content: JSON.stringify({ brand: sh.business, current_style: sh.sound?.music_style || "", request: instruction }) }] });
-    const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
-    const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
-    plan = { music: s(j.music, 300), under: s(j.under, 160), ending: s(j.ending, 160) };
-  } catch (e) {
-    console.error("[desk] ident plan", e);
-    plan = { music: s(instruction, 300), under: "", ending: "" };
-  }
-  try {
-    const style = `A short sung sonic logo for a brand, about four seconds. One clear, catchy sung phrase of the brand name and nothing else. ${plan.music || sh.sound?.music_style || "Warm and bright"}. Starts straight on the vocal with no intro, and ends cleanly.`;
+    const chant = /chant|crowd|terrace/i.test(plan.form);
+    const style = `A ${chant ? "five" : "four"} second sonic logo that closes a radio advertisement. ${plan.music} It starts immediately with no intro, and ends cleanly. Nothing else is heard.`;
     const [sung, under, ending] = await Promise.all([
-      generateJingle(style, sh.business, 5),
+      generateJingle(style, plan.lyrics || sh.business, chant ? 6 : 5),
       plan.under ? generateSoundEffect(`${plan.under}. Continuous, realistic, steady level, no music, no speech.`, 7).catch(() => null) : Promise.resolve(null),
       plan.ending ? generateSoundEffect(`${plan.ending}. One clean, realistic occurrence. No music, no speech.`, 2).catch(() => null) : Promise.resolve(null),
     ]);
-    const len = Math.min(6, Math.max(2, Number(sung.duration) || 5));
+    const len = Math.min(7, Math.max(2, Number(sung.duration) || 5));
     let url = sung.url, duration = len;
     if (under || ending) {
       const endAt = len - 0.5, total = ending ? endAt + Math.min(2, ending.duration || 2) + 0.1 : len + 0.3;
@@ -263,7 +292,7 @@ export async function changeIdent(sh: ClientSheet, instruction: string): Promise
     if (file) await keepAudio(file).catch(() => false);
     const previous = [...(Array.isArray(sh.ident_previous) ? sh.ident_previous : []), ...(sh.ident_url ? [{ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: new Date().toISOString() }] : [])].slice(-6);
     const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(sh.station_id)}&prospect_id=eq.${sh.prospect_id}`, {
-      method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: url, ident_duration: duration, ident_source: "proposed", ident_previous: previous, updated_at: new Date().toISOString() }) });
+      method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_url: url, ident_duration: duration, ident_source: "proposed", ident_design: plan, ident_previous: previous, updated_at: new Date().toISOString() }) });
     if (!r.ok) return { error: "The new ident could not be saved." };
     return { url, duration };
   } catch (e) {
