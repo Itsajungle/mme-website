@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import Royalties from "./Royalties";
 
 interface Client {
   station_id: string; prospect_id: string; business: string; website: string | null; status: string; ads_made: number;
@@ -19,7 +20,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Record<string, { note: string; ident: string }>>({});
-  const [filter, setFilter] = useState<"new" | "all" | "produce">("new");
+  const [filter, setFilter] = useState<"new" | "all" | "produce" | "royalties">("new");
   const [words, setWords] = useState<Record<string, string>>({});
   const [wordsSaved, setWordsSaved] = useState("");
   const [recording, setRecording] = useState("");
@@ -120,11 +121,12 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
         <button onClick={() => setFilter("new")} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "new" ? "bg-bg-card font-medium" : "opacity-70"}`}>To review ({waiting})</button>
         <button onClick={() => { setFilter("produce"); setTouched([]); }} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "produce" ? "bg-bg-card font-medium" : "opacity-70"}`}>Ready to produce ({toProduce})</button>
         <button onClick={() => setFilter("all")} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "all" ? "bg-bg-card font-medium" : "opacity-70"}`}>All clients ({clients.length})</button>
+        <button onClick={() => setFilter("royalties")} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "royalties" ? "bg-bg-card font-medium" : "opacity-70"}`}>Royalties</button>
       </div>
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
       {filter === "produce" && <p className="mt-3 text-sm opacity-70">Brands with your tune or your words that have no finished ident built from them yet. Make the ident from your tune and words, then bring the finished file in here and the brand comes off this list.</p>}
-      {shown.length === 0 && <p className="mt-6 text-sm opacity-70">{filter === "produce" ? "Nothing to produce." : "Nothing waiting for you."}</p>}
-      <div className="mt-4 space-y-4">
+      {shown.length === 0 && filter !== "royalties" && <p className="mt-6 text-sm opacity-70">{filter === "produce" ? "Nothing to produce." : "Nothing waiting for you."}</p>}
+      {filter === "royalties" ? <Royalties token={token} /> : <div className="mt-4 space-y-4">
         {shown.map((c) => {
           const k = `${c.station_id}/${c.prospect_id}`, n = notes[k] ?? { note: "", ident: "" }, working = busy === k;
           return (
@@ -197,7 +199,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
             </section>
           );
         })}
-      </div>
+      </div>}
     </main>
   );
 }

@@ -32,6 +32,7 @@ export interface DeskResult {
   deckUrl: string;
   identUrl?: string;
   identProposed?: boolean;
+  bedUrl?: string | null;
 }
 
 export function deskStore() {
@@ -188,6 +189,7 @@ export async function runDeskJob(jobId: string): Promise<void> {
       videoUrl: serve(video),
       deckUrl: `/pitch/${token}`,
       ...(ident ? { identUrl: ident.url, identProposed: ident.proposed } : {}),
+      bedUrl: identHolder?.bed_url ?? null,
     };
     await patchJob(jobId, { status: "ready", ready_at: new Date().toISOString(), result, prospect_id: prospectId });
     if (sheet) await countAd(station, prospectId);

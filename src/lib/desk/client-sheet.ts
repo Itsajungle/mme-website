@@ -3,6 +3,7 @@
 // website and what the rep said; the rep confirms it before any of it is used in an ad.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { ensureWork } from "./royalties";
 import { randomUUID } from "crypto";
 import { generateJingle, generateSoundEffect, generateSpeech, listVoices } from "@/lib/audio-engine/elevenlabs-engine";
 import { renderStudio, resolveAudioUrl, saveCleanAudio, type RenderClip } from "@/lib/audio-engine/ffmpeg";
@@ -474,6 +475,7 @@ export async function saveBrandAsset(stationId: string, prospectId: string, kind
       : { ident_url: url, ident_duration: saved.duration, ident_source: "client", ident_design: { form: "Signature ident" }, updated_at: now, signature_at: now,
           ident_previous: [...(Array.isArray(sh.ident_previous) ? sh.ident_previous : []), ...(sh.ident_url ? [{ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: now }] : [])].slice(-6) };
     const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
+    if (r.ok) await ensureWork(stationId, prospectId, kind, sh.business, url);
     return r.ok ? { ok: true, url, seconds: saved.duration } : { error: "The file was stored but could not be saved against the client." };
   } catch (e) {
     console.error("[desk] asset", e);
