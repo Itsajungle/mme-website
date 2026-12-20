@@ -6,6 +6,7 @@ interface Client {
   station_id: string; prospect_id: string; business: string; website: string | null; status: string; ads_made: number;
   summary: string; ident_url: string | null; ident_source: string | null; ident_form: string | null; previous: number;
   motif_url: string | null; motif_at: string | null; bed_url: string | null; bed_seconds: number | null;
+  ident_words: string | null; ident_words_at: string | null; signature_at: string | null; waiting: boolean;
   review_status: string; review_note: string | null; review_locked: boolean; rep_requests: { at: string; text: string }[];
   last_ad: { audioUrl: string | null; deckUrl: string | null; offer: string | null; rep: string | null; at: string } | null;
 }
@@ -18,7 +19,9 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Record<string, { note: string; ident: string }>>({});
-  const [filter, setFilter] = useState<"new" | "all">("new");
+  const [filter, setFilter] = useState<"new" | "all" | "produce">("new");
+  const [words, setWords] = useState<Record<string, string>>({});
+  const [wordsSaved, setWordsSaved] = useState("");
   const [recording, setRecording] = useState("");
   const [saved, setSaved] = useState("");
   const [touched, setTouched] = useState<string[]>([]);
@@ -56,6 +59,29 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
     }
   }
 
+  async function saveWords(c: Client) {
+    const k = `${c.station_id}/${c.prospect_id}`;
+    setError(""); setWordsSaved(""); setBusy(k);
+    const r = await fetch("/api/oversight", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, action: "words", stationId: c.station_id, prospectId: c.prospect_id, words: words[k] ?? c.ident_words ?? "" }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setError(d.error || "The words did not save."); else { setWordsSaved(k); setTouched((p) => (p.includes(k) ? p : [...p, k])); setWords((p) => { const q = { ...p }; delete q[k]; return q; }); }
+    await load(); setBusy("");
+  }
+
+  async function bringIn(c: Client, kind: "ident" | "bed", f: File) {
+    const k = `${c.station_id}/${c.prospect_id}`;
+    setError(""); setBusy(k);
+    const fd = new FormData();
+    fd.append("token", token); fd.append("stationId", c.station_id); fd.append("prospectId", c.prospect_id); fd.append("kind", kind); fd.append("file", f, f.name);
+    const r = await fetch("/api/oversight/asset", { method: "POST", body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setError(d.error || "That file did not save.");
+    else setDone((p) => ({ ...p, [k]: kind === "ident" ? "Finished ident saved. Every ad for this brand now closes on it." : "Music bed saved. It now runs under the voice in every ad for this brand." }));
+    setTouched((p) => (p.includes(k) ? p : [...p, k]));
+    await load(); setBusy("");
+  }
+
   const load = useCallback(async () => {
     const r = await fetch(`/api/oversight?token=${token}`, { cache: "no-store" });
     const d = await r.json();
@@ -81,8 +107,10 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
 
   if (error && !clients) return <main className="mx-auto max-w-2xl p-6 text-text">{error}</main>;
   if (!clients) return <main className="mx-auto max-w-2xl p-6 text-text">Loading…</main>;
-  const shown = clients.filter((c) => filter === "all" || c.review_status === "new" || c.rep_requests.length > 0 || touched.includes(`${c.station_id}/${c.prospect_id}`));
+  const tk = (c: Client) => `${c.station_id}/${c.prospect_id}`;
+  const shown = clients.filter((c) => filter === "all" || (filter === "produce" ? c.waiting || touched.includes(tk(c)) : c.review_status === "new" || c.rep_requests.length > 0 || touched.includes(tk(c))));
   const waiting = clients.filter((c) => c.review_status === "new").length;
+  const toProduce = clients.filter((c) => c.waiting).length;
 
   return (
     <main className="mx-auto max-w-3xl p-4 text-text sm:p-6">
@@ -90,10 +118,12 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
       <p className="mt-1 text-sm opacity-70">Every client&apos;s ident and brand sheet. Your ruling is final: it overrides the rep and shapes every later ad.</p>
       <div className="mt-4 flex gap-2 text-sm">
         <button onClick={() => setFilter("new")} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "new" ? "bg-bg-card font-medium" : "opacity-70"}`}>To review ({waiting})</button>
+        <button onClick={() => { setFilter("produce"); setTouched([]); }} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "produce" ? "bg-bg-card font-medium" : "opacity-70"}`}>Ready to produce ({toProduce})</button>
         <button onClick={() => setFilter("all")} className={`rounded-lg border border-border px-3 py-1.5 ${filter === "all" ? "bg-bg-card font-medium" : "opacity-70"}`}>All clients ({clients.length})</button>
       </div>
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
-      {shown.length === 0 && <p className="mt-6 text-sm opacity-70">Nothing waiting for you.</p>}
+      {filter === "produce" && <p className="mt-3 text-sm opacity-70">Brands with your tune or your words that have no finished ident built from them yet. Make the ident from your tune and words, then bring the finished file in here and the brand comes off this list.</p>}
+      {shown.length === 0 && <p className="mt-6 text-sm opacity-70">{filter === "produce" ? "Nothing to produce." : "Nothing waiting for you."}</p>}
       <div className="mt-4 space-y-4">
         {shown.map((c) => {
           const k = `${c.station_id}/${c.prospect_id}`, n = notes[k] ?? { note: "", ident: "" }, working = busy === k;
@@ -118,7 +148,7 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
               <div className="mt-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-medium">Your tune for this brand</p>
                 <p className="mt-0.5 text-xs opacity-70">For the ad that goes to air. Hum or play the ident, a few seconds is enough. It is kept exactly as you recorded it, with the date.</p>
-                {c.motif_url && <div className="mt-2"><audio src={c.motif_url} controls preload="none" className="w-full" /><p className="mt-1 text-xs opacity-70">Kept as your record. The ident above is not built on this tune yet: that step is done by hand for now. Recorded {c.motif_at ? new Date(c.motif_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</p></div>}
+                {c.motif_url && <div className="mt-2"><audio src={c.motif_url} controls preload="none" className="w-full" /><p className="mt-1 text-xs opacity-70">Kept as your record. {c.signature_at && c.motif_at && c.signature_at > c.motif_at ? "The finished ident above was brought in after this tune." : "No finished ident has been built on this tune yet."} Recorded {c.motif_at ? new Date(c.motif_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</p></div>}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   <button disabled={working || (!!recording && recording !== k)} onClick={() => toggleRecord(c)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">{recording === k ? "Stop and save" : c.motif_url ? "Record it again" : "Record my tune"}</button>
                   <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 opacity-80">Upload a voice memo<input type="file" accept="audio/*,video/mp4" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendTune(c, f, f.name); e.target.value = ""; }} /></label>
@@ -127,6 +157,27 @@ export default function OversightPage({ params }: { params: Promise<{ token: str
                   {saved === k && !working && <span className="text-xs font-medium text-green-500">Saved. Play it back above to check.</span>}
                 </div>
               </div>
+              <div className="mt-3 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium">Your words for the ident</p>
+                <p className="mt-0.5 text-xs opacity-70">The words that are sung on the ad that goes to air, written by you. Kept with the date, alongside your tune.</p>
+                <textarea value={words[k] ?? c.ident_words ?? ""} onChange={(e) => setWords((p) => ({ ...p, [k]: e.target.value }))} rows={2} placeholder={`e.g. ${c.business}, oh yeah!`} className="mt-2 w-full rounded-lg border border-border bg-transparent p-2 text-sm" />
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <button disabled={working || words[k] === undefined || words[k] === (c.ident_words ?? "")} onClick={() => saveWords(c)} className="rounded-lg border border-border px-3 py-1.5 font-medium disabled:opacity-50">Save my words</button>
+                  {wordsSaved === k && !working && words[k] === undefined && <span className="text-xs font-medium text-green-500">Saved{c.ident_words_at ? `, ${new Date(c.ident_words_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}.</span>}
+                  {!wordsSaved && c.ident_words_at && words[k] === undefined && <span className="text-xs opacity-70">Written {new Date(c.ident_words_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>}
+                </div>
+              </div>
+              {(c.waiting || filter === "produce") && (
+                <div className="mt-3 rounded-lg border border-border p-3">
+                  <p className="text-sm font-medium">{c.waiting ? "Ready to produce" : "Produced"}</p>
+                  <p className="mt-0.5 text-xs opacity-70">{c.waiting ? "Build the finished ident from your tune and words, then bring the file in. The ad maker uses it from then on." : "The finished ident was brought in after your tune and words."}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    {c.motif_url && <a href={c.motif_url} download className="rounded-lg border border-border px-3 py-1.5 opacity-80">Download my tune</a>}
+                    <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 font-medium">Bring in the finished ident<input type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) bringIn(c, "ident", f); e.target.value = ""; }} /></label>
+                    <label className="cursor-pointer rounded-lg border border-border px-3 py-1.5 opacity-80">Bring in a music bed<input type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) bringIn(c, "bed", f); e.target.value = ""; }} /></label>
+                  </div>
+                </div>
+              )}
               {c.summary && <details className="mt-3 text-sm"><summary className="cursor-pointer opacity-70">What the rep told us</summary><p className="mt-2 whitespace-pre-line opacity-90">{c.summary}</p></details>}
               {done[k] && !working && <p className="mt-3 text-sm font-medium text-green-500">{done[k]}</p>}
               {c.review_note && <p className="mt-3 rounded-lg border border-border p-2 text-sm"><span className="opacity-70">Your ruling: </span>{c.review_note}</p>}

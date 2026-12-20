@@ -50,6 +50,7 @@ export interface ClientSheet {
   motif_url?: string | null; motif_at?: string | null; motif_seconds?: number | null;
   review_status?: string; review_note?: string | null; review_locked?: boolean; rep_requests?: { at: string; text: string }[];
   ident_previous?: { url: string; duration: number | null; source: "client" | "proposed" | null; at: string }[];
+  ident_words?: string | null; ident_words_at?: string | null; signature_at?: string | null;
 }
 
 function store() {
@@ -403,6 +404,7 @@ export async function reviewList() {
       ident_url: sh.ident_url, ident_source: sh.ident_source, ident_form: sh.ident_design?.form ?? null, previous: (sh.ident_previous ?? []).length,
       review_status: sh.review_status ?? "new", review_note: sh.review_note ?? null, review_locked: sh.review_locked === true, rep_requests: sh.rep_requests ?? [],
       motif_url: sh.motif_url ?? null, motif_at: sh.motif_at ?? null, bed_url: sh.bed_url ?? null, bed_seconds: sh.bed_seconds ?? null,
+      ident_words: sh.ident_words ?? null, ident_words_at: sh.ident_words_at ?? null, signature_at: sh.signature_at ?? null, waiting: signatureWaiting(sh),
       last_ad: j ? { audioUrl: (j.result?.audioUrl as string) ?? null, deckUrl: (j.result?.deckUrl as string) ?? null, offer: (j.brief?.offer as string) ?? null, rep: (j.brief?.repName as string) ?? null, at: j.created_at } : null,
     };
   });
@@ -421,6 +423,23 @@ export async function reviewRule(stationId: string, prospectId: string, action: 
     : { review_status: "ruled", review_locked: true, reviewed_at: now, rep_requests: [], ...(note.trim() ? { review_note: note.trim() } : {}) };
   const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
   return r.ok ? { ok: true } : { error: "That did not save." };
+}
+
+/** A brand is ready to produce when the head of production has given a tune or words that no signature ident has been built from yet. */
+function signatureWaiting(sh: ClientSheet): boolean {
+  const given = Math.max(sh.motif_url && sh.motif_at ? Date.parse(sh.motif_at) : 0, sh.ident_words && sh.ident_words_at ? Date.parse(sh.ident_words_at) : 0);
+  if (!given) return false;
+  return !sh.signature_at || Date.parse(sh.signature_at) < given;
+}
+
+/** Keep the head of production's own words for a brand's ident, with their date. Empty words clear them. */
+export async function saveIdentWords(stationId: string, prospectId: string, words: string): Promise<{ ok: true } | { error: string }> {
+  const st = store(), sh = await loadSheet(stationId, prospectId);
+  if (!st || !sh) return { error: "That client could not be found." };
+  const w = words.replace(/\r/g, "").trim().slice(0, 400);
+  const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, {
+    method: "PATCH", headers: st.headers, body: JSON.stringify({ ident_words: w || null, ident_words_at: w ? new Date().toISOString() : null }) });
+  return r.ok ? { ok: true } : { error: "The words did not save." };
 }
 
 /** Keep the head of production's own tune for a brand, as recorded, with its date. */
@@ -452,7 +471,7 @@ export async function saveBrandAsset(stationId: string, prospectId: string, kind
     const url = `/api/audio/serve?file=${saved.filename}`, now = new Date().toISOString();
     const body = kind === "bed"
       ? { bed_url: url, bed_seconds: saved.duration, bed_offset: Math.max(0, offset), updated_at: now }
-      : { ident_url: url, ident_duration: saved.duration, ident_source: "client", ident_design: { form: "Signature ident" }, updated_at: now,
+      : { ident_url: url, ident_duration: saved.duration, ident_source: "client", ident_design: { form: "Signature ident" }, updated_at: now, signature_at: now,
           ident_previous: [...(Array.isArray(sh.ident_previous) ? sh.ident_previous : []), ...(sh.ident_url ? [{ url: sh.ident_url, duration: sh.ident_duration, source: sh.ident_source, at: now }] : [])].slice(-6) };
     const r = await fetch(`${st.base}/rest/v1/radio_client_sheets?station_id=eq.${encodeURIComponent(stationId)}&prospect_id=eq.${prospectId}`, { method: "PATCH", headers: st.headers, body: JSON.stringify(body) });
     return r.ok ? { ok: true, url, seconds: saved.duration } : { error: "The file was stored but could not be saved against the client." };
